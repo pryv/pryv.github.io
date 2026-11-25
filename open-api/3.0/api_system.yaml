@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 99da344
+  commit: 2689dfa
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -32,6 +32,8 @@ servers:
 tags:
   - name: Admin
   - name: External ids
+  - name: Account auto-deletion
+  - name: Erasures
   - name: Service
   - name: Users
 paths:
@@ -544,6 +546,440 @@ paths:
           $ref: "#/components/responses/usual-errors"
       security:
         - adminKey: []
+  /system/admin/auto-deletion/clear:
+    post:
+      operationId: autoDeletion.reset
+      summary: Stop a pending deletion
+      tags:
+        - Account auto-deletion
+      x-pryv-method-ids:
+        - autoDeletion.reset
+      description: |-
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
+
+        `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
+
+        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+
+        Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
+      x-pryv-server: core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: The account.
+                reason:
+                  type: string
+                  description: "Why the schedule is reset, 1 to 500 characters, shown to the holder as written: keep it factual, plain text, free of anyone else's data."
+                removeSetting:
+                  type: boolean
+                  description: Remove the holder's own schedule instead of restarting it. Default `false`.
+              required:
+                - username
+                - reason
+            examples:
+              restarting-a-schedule:
+                value:
+                  username: jane
+                  reason: Hospital stay reported to support on 2027-02-03; the account stays open.
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cleared:
+                    type: boolean
+                    description: "`true` when something changed; `false` when nothing was pending (a repeated call is harmless)."
+                  removedSetting:
+                    type: boolean
+                    description: The holder's own schedule was removed.
+                  transferCancelled:
+                    type: boolean
+                    description: An open transfer claim window was cancelled.
+                  was:
+                    type: object
+                    description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
+                  autoDeletion:
+                    type: object
+                    description: The schedule after the call, same fields.
+                  notified:
+                    type: string
+                    enum:
+                      - mail
+                      - audit-only
+                      - none
+                    description: "`mail` when the holder was mailed; `audit-only` when only the account's audit trail records it (no address, mail off or the send failed); `none` when nothing was written."
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                restarting-a-schedule:
+                  value:
+                    cleared: true
+                    removedSetting: false
+                    transferCancelled: false
+                    notified: mail
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: A parameter is missing or malformed.
+            - `invalid-operation`: `data.reason`: `date-schedule` (a holder's own date without `removeSetting`) or `erasure-in-progress`.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+            - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "404":
+          description: |-
+            Specific errors:
+
+            - `unknown-resource`: No such account.
+          x-pryv-error-ids:
+            - unknown-resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "409":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "451":
+          description: |-
+            Specific errors:
+
+            - `unavailable-method`: Account auto-deletion is turned off on this platform.
+          x-pryv-error-ids:
+            - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
+          x-pryv-error-ids:
+            - api-unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - adminKey: []
+  /system/admin/erasures:
+    get:
+      operationId: erasures.list
+      summary: List erasures
+      tags:
+        - Erasures
+      x-pryv-method-ids:
+        - erasures.list
+      description: |-
+        Lists the erasure records with an erasure time at or after `since`, oldest first (ordered by `deletedAt`, then `userIdHash`), one page at a time. Pass the answer's `next` as `after` to get the next page.
+
+        A record can arrive after later ones were listed (merged from a backup, written by a core whose clock lags, an erasure completed by a later sweep pass). A forwarder polling with `since` must overlap its windows (for example `since` = its last poll minus a day) and drop the `userIdHash` + `deletedAt` pairs it already holds.
+      x-pryv-server: core
+      parameters:
+        - in: query
+          name: since
+          required: false
+          schema:
+            type: number
+          description: Only the erasures that ended at or after this time, in milliseconds since the epoch. Defaults to `0` (all).
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: number
+          description: The page size, a whole number from 1 to 1000. Defaults to 200.
+        - in: query
+          name: after
+          required: false
+          schema:
+            type: string
+          description: The `next` value of the previous page.
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  erasures:
+                    type: array
+                    items:
+                      type: object
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
+                  next:
+                    type: string
+                    description: The cursor of the next page, `null` on the last one.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                listing-the-erasures-since-a-date:
+                  value:
+                    erasures:
+                      - userIdHash: 3f9c2a7d41e8b06c5d12f0a9e7b3c4d58a6e1f20b9c7d3e4f5a60718293a4b5c
+                        v: 1
+                        keyId: a1b2c3d4
+                        usernameHash: 7e1d9c3b5a2f40e8d6c1b7a9f3e5d2c40b8a6f1e9d3c7b5a2f4e0d8c6b1a9f3e
+                        startedAt: 1793640000000
+                        deletedAt: 1793640004210
+                        trigger: holder
+                        coreId: core-1
+                        stepsCompleted:
+                          - deleteUserFiles
+                          - deleteHFData
+                          - deleteAttachments
+                          - deleteAuditDataStorage
+                          - deleteUser
+                          - deleteAuditDataStorageAgain
+                          - deleteAuditData
+                          - dropHFDataAgain
+                        auditMode: erase
+                        attempts: 1
+                        serverVersion: 2.0.0
+                    next: 1793640004210:3f9c2a7d41e8b06c5d12f0a9e7b3c4d58a6e1f20b9c7d3e4f5a60718293a4b5c
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: `since` is not a time in milliseconds, `limit` is not a whole number from 1 to 1000, or `after` is not a `next` value.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - adminKey: []
+  /system/admin/erasures/lookup:
+    post:
+      operationId: erasures.lookup
+      summary: Look up an erasure
+      tags:
+        - Erasures
+      x-pryv-method-ids:
+        - erasures.lookup
+      description: |-
+        Tells whether an account of this user id, or of this username (any case), was erased, and when. A POST so that the id or name looked up stays out of URLs and access logs. The name is the one the account held when erased: its aliases are not matched. A name used again by a later account only answers that an account of this name was erased at that time.
+
+        Records written under another key (a key change, for example an admin-key rotation without `accountErasure.ledger.hmacKey` set, or cores with different keys) cannot be matched; the answer counts them in `otherKeyRecords`. When that count is not 0, `erased: false` is not a proof.
+      x-pryv-server: core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+                  description: The user id of the account. Give exactly one of `userId` or `username`.
+                username:
+                  type: string
+                  description: The username of the account, in any case.
+            examples:
+              looking-up-an-account-by-username:
+                value:
+                  username: jane-doe
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  erased:
+                    type: boolean
+                    description: "`true` when at least one record matches."
+                  erasures:
+                    type: array
+                    items:
+                      type: object
+                    description: The matching records, as in [List erasures](https://pryv.github.io/reference-system/#list-erasures); empty when none.
+                  keyId:
+                    type: string
+                    description: The id of the key the lookup matched with (the `keyId` of the records it can find).
+                  otherKeyRecords:
+                    type: number
+                    description: The number of records written under another key, which no lookup can match.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                looking-up-an-account-by-username:
+                  value:
+                    erased: true
+                    erasures:
+                      - userIdHash: 3f9c2a7d41e8b06c5d12f0a9e7b3c4d58a6e1f20b9c7d3e4f5a60718293a4b5c
+                        v: 1
+                        keyId: a1b2c3d4
+                        usernameHash: 7e1d9c3b5a2f40e8d6c1b7a9f3e5d2c40b8a6f1e9d3c7b5a2f4e0d8c6b1a9f3e
+                        startedAt: 1793640000000
+                        deletedAt: 1793640004210
+                        trigger: holder
+                        coreId: core-1
+                        stepsCompleted:
+                          - deleteUserFiles
+                          - deleteHFData
+                          - deleteAttachments
+                          - deleteAuditDataStorage
+                          - deleteUser
+                          - deleteAuditDataStorageAgain
+                          - deleteAuditData
+                          - dropHFDataAgain
+                        auditMode: erase
+                        attempts: 1
+                        serverVersion: 2.0.0
+                    keyId: a1b2c3d4
+                    otherKeyRecords: 0
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Neither or both of `userId` and `username`, an empty value, or another property.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - adminKey: []
+  /system/admin/config/effective:
+    get:
+      operationId: config.effective.get
+      summary: Get the effective configuration
+      tags:
+        - Admin
+      x-pryv-method-ids:
+        - config.effective.get
+      description: |-
+        The configuration the answering core runs with (from the release after open-pryv.io 2.0.0-rc.88), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force), a configuration baseline, or comparing cores. It shows configured values, not that a control works. Per core and per API worker: call each core (see `GET /system/admin/cores`); values only the master process sets are not in it. Audited without a user, logged, never cached (`Cache-Control: no-store`).
+
+        **Entries.** `keys` maps each dotted path (`http.port`, `oauth.signingKeys.0.kid`; a `.` inside a name is written `\.`) to `{ value, source, scope }`, sorted. `source` is the layer that set the value: `default-file`, `base-file` (the `--config` or `NODE_ENV` file), `override-file`, `bootstrap-file`, `env`, `argv`, `derived` (computed at boot), `service-info`, `shipped-plugin`, `built-in`, or `platform-db` for an observability value a platform setting decides. `scope` is `platform` when every core of the platform is expected to hold the same value, `core` when it differs by design (host, ports, paths, local credentials, local tuning). Only the sections of the shipped `default-config.yml` (plus `service`, `serviceInfoUrl`, `accessState`) are reported: other environment variables and command-line flags never are, and unknown top-level keys of the configuration files are listed by name in `configMeta.unknownTopLevelKeys`.
+
+        **Redaction.** A secret, or a subtree that can carry credentials (SMS provider endpoints, telemetry headers, data-store settings, OAuth extension options), is `{ redacted: true, class, set, type }` with optionally `placeholder: true` (the value is a template one such as `REPLACE ME`), `size` (entries of a redacted list or subtree) and `fingerprint`: 12 hex characters of an HMAC keyed by `auth.filesReadTokenSecret` over the path and the value. Equal values on two cores show the same fingerprint; a guessed value cannot be tested against it without `auth.filesReadTokenSecret`. Every entry that hides all or part of its value carries one (a sanitised URL too), except `auth.adminAccessKey` and `auth.filesReadTokenSecret`. No fingerprint at all when `auth.filesReadTokenSecret` is a placeholder, a value published with the server's development or test configuration, or shorter than 16 characters (`configMeta.secretFingerprints: false`). The protection of the fingerprints rests on that secret: use 32 or more random characters (`openssl rand -base64 32`). `class` is `secret`, `opaque`, `unclassified` (a key no rule names, such as an unknown member of the OAuth, syslog or data-store settings, or a shown key whose name looks like a secret), `value-pattern` (a value that contains a configured secret or its base64 or URL-encoded form, a PEM block, a `Bearer`/`Basic` credential, a JWT, key-like material or a `user:password@host` shape, or a URL that does not parse cleanly), `shape-mismatch` (a value where the defaults hold a section, or the reverse) or `unsupported-type`. A shown URL loses its credentials, query values, `;` parameters and fragment (`sanitized: true`); some URLs (service endpoints) show their origin only.
+
+        **Digests.** `configMeta.digests.platform` and `.full` are the SHA-256 (hex) of the canonical JSON of `{ format, keys }` (object keys sorted in UTF-16 code unit order, as JavaScript sorts strings; no whitespace), the entries without `source` and `scope`: `platform` over the `platform` entries, to compare cores, and `full` over all entries, to compare a core with an earlier snapshot. Anyone holding the document can recompute them. Redacted values enter the digests through their fingerprints, so without fingerprints (`secretFingerprints: false`) a change of a hidden value does not change them.
+      x-pryv-server: core
+      parameters:
+        - in: query
+          name: digest
+          required: false
+          schema:
+            type: boolean
+          description: "`true` answers `configMeta` only (no `keys`), for a cheap drift check. Defaults to `false`."
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  configMeta:
+                    type: object
+                    description: "`format` (`pryv-effective-config/1`), `coreId`, `apiVersion`, `snapshotAt` (ISO 8601), `digestAlgorithm` (`sha256`), `digests` (`full`, `platform`), `secretFingerprints`, `sourceFiles` (the file name of each file layer), `unknownTopLevelKeys`."
+                  keys:
+                    type: object
+                    description: The entries, as described above. Absent with `digest=true`.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                reading-the-effective-configuration:
+                  value:
+                    configMeta:
+                      format: pryv-effective-config/1
+                      coreId: core-1
+                      apiVersion: 2.0.0
+                      snapshotAt: 2026-11-22T10:00:00.000Z
+                      digestAlgorithm: sha256
+                      digests:
+                        full: 399cfbab106b6c9b6b9e7f0d058796d85d14c919636ddb58c8433ea1f956310b
+                        platform: ea771f00af26080946a9b9b7f86071d331b6fbc913c593604a2ac3ca690d3435
+                      secretFingerprints: true
+                      sourceFiles:
+                        override-file: override-config.yml
+                        default-file: default-config.yml
+                      unknownTopLevelKeys: []
+                    keys:
+                      auth.adminAccessKey:
+                        redacted: true
+                        class: secret
+                        set: true
+                        type: string
+                        source: override-file
+                        scope: platform
+                      dns.domain:
+                        value: example.com
+                        source: override-file
+                        scope: platform
+                      http.port:
+                        value: 3000
+                        source: default-file
+                        scope: core
+                      services.email.smtp.auth.pass:
+                        redacted: true
+                        class: secret
+                        set: true
+                        type: string
+                        fingerprint: 9f2c1a77b0e4
+                        source: override-file
+                        scope: core
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: `digest` is not `true` or `false`, or another parameter is given.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: The platform storage is unreachable, so the observability values cannot be resolved.
+          x-pryv-error-ids:
+            - api-unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - adminKey: []
   /hostings:
     get:
       operationId: hostings.get
@@ -979,7 +1415,7 @@ paths:
       description: |-
         First step of the email verification at registration, on platforms where the operator requires a proved address before an account is created (`account.emailVerification.requireAtRegistration`, off by default). Mails a one-time code to the address; exchange it with [verify an email challenge](https://pryv.github.io/reference-system/#verify-an-email-challenge) for the `emailProof` that [create user](https://pryv.github.io/reference-system/#create-user) then requires. See the [email verification guide](https://pryv.github.io/guides/email-verification/).
 
-        The code has 8 characters, shown as `XXXX-XXXX`; it is single-use and short-lived (10 minutes by default). Requesting a new code invalidates the previous one for that address. No authentication; the limits are kept per address. On a DNS-less setup the route is `https://{hostname}/reg/email-challenge`.
+        The code has 10 characters (8 before the release after 2.0.0-rc.88), shown as `XXXXX-XXXXX`; it is single-use and short-lived (10 minutes by default). Requesting a new code invalidates the previous one for that address. No authentication; the limits are kept per address. On a DNS-less setup the route is `https://{hostname}/reg/email-challenge`.
       x-pryv-server: register
       requestBody:
         required: true
@@ -1413,7 +1849,13 @@ paths:
                   description: The permissions requested by the app.
                 returnURL:
                   type: string
-                  description: An optional URL to redirect the user to after accepting or refusing.
+                  description: |-
+                    An optional URL to redirect the user to after accepting or refusing.
+                    Absent, `false` or `"false"` means no redirect (the app polls). Otherwise an absolute URL with no
+                    `user:password@` part and a scheme other than `javascript:`, `data:`, `vbscript:` or
+                    `blob:`; when the platform binds the requesting app to its origins (`access.returnOrigins`), it
+                    must also be on one of them. A refused value answers `400 invalid-parameters` with
+                    `data.param: "returnURL"`, before any request is created.
                 clientData:
                   type: object
                   description: Optional metadata the requesting app wants to attach to the request.
@@ -1487,6 +1929,8 @@ paths:
         until it receives `ACCEPTED`, `REFUSED`, or `ERROR`.
 
         Possible statuses: `NEED_SIGNIN` (waiting), `ACCEPTED` (token issued), `REFUSED`, `ERROR`.
+
+        A request that no read has opened yet lives `access.unopenedRequestTtl` seconds (600 by default); the first read opens it and gives it the full hour. By default any read opens it, the app's own polls included. With `access.openedOnlyByAuthPage: true` (default `false`) only a read carrying `authPage=1`, as the auth page sends it, opens the request, so an app polling a request no user has looked at no longer keeps it alive for the hour. Turn the setting on only once the platform's auth page sends the flag (the reference auth page of app-web-user-account does); with an auth page that does not, every request ends at the unopened life.
       x-pryv-server: register
       parameters:
         - in: path
@@ -1495,6 +1939,12 @@ paths:
           schema:
             type: string
           description: The polling key returned by [Create access request](https://pryv.github.io/reference-system/#create-access-request).
+        - in: query
+          name: authPage
+          required: false
+          schema:
+            type: string
+          description: "`1`, sent by the auth page only, as a query parameter: marks the read as the auth page's, which opens the request when the platform sets `access.openedOnlyByAuthPage`. Requesting apps do not send it."
       responses:
         "200":
           description: 200 OK

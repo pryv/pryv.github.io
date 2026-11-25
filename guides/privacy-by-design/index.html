@@ -155,7 +155,7 @@ For a requirement-by-requirement view of how Pryv.io maps onto GDPR and other re
 <p>When an auditor asks “show me what’s privacy-protective by default”, point at this catalogue:</p>
 <ul>
 <li><strong>Default-deny on permissions.</strong> Every access starts with empty <code dir="auto">permissions: []</code>. You explicitly grant scope; nothing is read by default.</li>
-<li><strong>Audit-on by default.</strong> The audit primitive is invariant — no config flag turns it off. Every API call against every subject’s account is captured at write time.</li>
+<li><strong>Audit-on by default.</strong> With the default configuration, the API calls made on a subject’s account (over HTTP, in a batch or over socket.io) are recorded in that account’s audit log, with nothing to set up. The operator can switch it off (<code dir="auto">audit.active</code>) or filter it, so state your setting. Outside the account’s log: calls with no user, such as a registration or an administration call, which are recorded only in the syslog mirror (off by default, see <a href="/customer-resources/audit-setup/">Audit setup</a>), and high-frequency series and image preview calls, which are not audited.</li>
 <li><strong>TLS enforced.</strong> Let’s Encrypt integration makes HTTPS the default. HTTP-only is a deliberate dev-mode opt-in.</li>
 <li><strong>Hosting region pinned per user.</strong> Once a subject is assigned to a core, all their event data lives on that core exclusively. Residency is architectural, not configurable per event.</li>
 <li><strong>Stream-permission granularity.</strong> Permissions are per-stream-subtree. There is no “public” tier — sensitive data can’t be accidentally exposed to a world-readable surface that doesn’t exist.</li>

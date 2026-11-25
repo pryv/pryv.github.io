@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 99da344
+  commit: 2689dfa
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -102,7 +102,7 @@ paths:
                     description: The root URL of the platform's account app (self-service account management, e.g. app-web-user-account), when the platform names one. The lib-js sign-in button uses it for its *Manage my account* link.
                   features:
                     type: object
-                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves, `transfer` where account delegation, mail and an account app make a transfer to a beneficiary possible; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off). An absent key means an older server: treat the capability as unknown.'
+                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves, `transfer` where account delegation, mail and an account app make a transfer to a beneficiary possible; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off). An absent key means an older server: treat the capability as unknown.'
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -2503,11 +2503,15 @@ paths:
             Specific errors:
 
             - `invalid-item-id`: The specified token is invalid (e.g. it's a reserved word such as `null`).
+            - `invalid-parameters-format`: Among other format errors: a feature permission whose `feature` is not one of the known names (see [access](https://pryv.github.io/reference/#data-structure-access)). The message names the entry and the known names; `data.feature` and `data.knownFeatures` give them too. Since the release after 2.0.0-rc.88.
             - `invalid-operation`: With `randomAlias`: the account already holds `accesses.maxAliasesPerAccount` aliases (`data: { maxAliasesPerAccount }`). Delete the accesses the account no longer uses (an expired access keeps its alias until it is deleted), or create the access without `randomAlias`. No alias is reserved by a refused request.
 
             Also answered for a permission on an [account stream](https://pryv.github.io/customer-resources/system-streams/) that the access cannot hold (`data.param` names the stream id): an unknown account stream, a hidden account stream, a level other than `read` or `none` on an account field or on the account root stream.
+
+            Also answered, to a personal access, for a permission whose `streamId` is the name of an account field without its prefix (e.g. `email`, or `:local:email`), with a `defaultName`, when no stream with that id exists (`account-field-name-collision` message, since the release after 2.0.0-rc.88): it would create an ordinary, empty stream instead of giving access to the field. `data.param` is the id sent and `data.accountStreamId` the field's id (e.g. `:system:email`). Nothing is created. Use the prefixed id, or create the stream first with [create stream](https://pryv.github.io/reference/#methods-streams-streams-create).
           x-pryv-error-ids:
             - invalid-item-id
+            - invalid-parameters-format
             - invalid-operation
           content:
             application/json:
@@ -2695,8 +2699,10 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-operation`: Chain rule violation. `data.offendingChildren` lists shared accesses that would be orphaned by a narrowing; `data.parentExpires` / `data.requestedExpires` are set for expiry-chain rejections. Also answered for a permission on an [account stream](https://pryv.github.io/customer-resources/system-streams/) that the access cannot hold, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create).
+            - `invalid-parameters-format`: Among other format errors: `permissions` adds a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). An unknown name the access already holds may stay, so permissions read from the access can be written back.
+            - `invalid-operation`: Chain rule violation. `data.offendingChildren` lists shared accesses that would be orphaned by a narrowing; `data.parentExpires` / `data.requestedExpires` are set for expiry-chain rejections. Also answered for a permission on an [account stream](https://pryv.github.io/customer-resources/system-streams/) that the access cannot hold, and for a permission named like an account field without its prefix (`account-field-name-collision`), as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create).
           x-pryv-error-ids:
+            - invalid-parameters-format
             - invalid-operation
           content:
             application/json:
@@ -2855,6 +2861,19 @@ paths:
                     description: Set if an access already exists for the requesting app with matching permissions. The existing [access](https://pryv.github.io/reference/#data-structure-access).
                   meta:
                     $ref: "#/components/schemas/meta"
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Among other format errors: a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). Since the release after 2.0.0-rc.88.
+            - `invalid-operation`: A requested `streamId` is the name of an account field without its prefix and no stream with that id exists (`account-field-name-collision`, `data.param` and `data.accountStreamId` as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create)). Reported here, before the consent screen, since the release after 2.0.0-rc.88.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+            - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -2986,6 +3005,7 @@ paths:
                         maxRetries: 5
                         currentRetries: 0
                         state: active
+                        signed: true
                         runCount: 2
                         failCount: 0
                         lastRun:
@@ -3007,6 +3027,7 @@ paths:
                         maxRetries: 5
                         currentRetries: 2
                         state: active
+                        signed: true
                         runCount: 8
                         failCount: 2
                         lastRun:
@@ -3095,7 +3116,7 @@ paths:
                   webhook:
                     allOf:
                       - $ref: "#/components/schemas/webhook"
-                    description: The created webhook.
+                    description: "The created webhook, with its signing `secret` (`whsec_` followed by 43 characters). This is the only time the secret is returned (apart from [rotate webhook secret](https://pryv.github.io/reference/#methods-webhooks-webhooks-rotateSecret)): store it now. Each call of the webhook carries a `Pryv-Signature` header computed with it; see [verify the signature](https://pryv.github.io/guides/webhooks/#verify-the-signature)."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -3109,6 +3130,7 @@ paths:
                       maxRetries: 5
                       currentRetries: 0
                       state: active
+                      signed: true
                       runCount: 2
                       failCount: 0
                       lastRun:
@@ -3123,6 +3145,7 @@ paths:
                       createdBy: c000000000000000000000051
                       modified: 1735603200
                       modifiedBy: c000000000000000000000051
+                      secret: whsec_kX3pV9qL2mN7rT0wY5zB8cD1fG4hJ6sA2uE9iO3yR7t
                 a-scoped-webhook-notified-only-of-matching-chang:
                   value:
                     webhook:
@@ -3133,6 +3156,7 @@ paths:
                       maxRetries: 5
                       currentRetries: 0
                       state: active
+                      signed: true
                       runCount: 0
                       failCount: 0
                       lastRun: {}
@@ -3154,6 +3178,7 @@ paths:
                       createdBy: c000000000000000000000052
                       modified: 1735689595
                       modifiedBy: c000000000000000000000052
+                      secret: whsec_kX3pV9qL2mN7rT0wY5zB8cD1fG4hJ6sA2uE9iO3yR7t
         "400":
           description: |-
             Specific errors:
@@ -3212,6 +3237,7 @@ paths:
                       maxRetries: 5
                       currentRetries: 0
                       state: active
+                      signed: true
                       runCount: 2
                       failCount: 0
                       lastRun:
@@ -3286,6 +3312,7 @@ paths:
                       minIntervalMs: 5000
                       maxRetries: 5
                       state: active
+                      signed: false
                       currentRetries: 0
                       runCount: 5
                       failCount: 5
@@ -3359,6 +3386,94 @@ paths:
       security:
         - tokenHeader: []
         - tokenQuery: []
+  /webhooks/{id}/rotate-secret:
+    post:
+      operationId: webhooks.rotateSecret
+      summary: Rotate webhook secret
+      tags:
+        - Webhooks
+      x-pryv-method-ids:
+        - webhooks.rotateSecret
+      description: |-
+        Replaces the webhook's signing secret and returns the new one. The replacement is immediate, with no overlap: the next call of the webhook is signed with the new secret only, so the receiver should accept both secrets while it switches. A webhook created before signed calls were introduced has no secret (`signed: false`); this method gives it its first one.
+
+        The same access rules as [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) apply: only the access that created the webhook, or a personal access. Also refused to an account delegate that may not read the webhook's URL in full.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/identifier"
+          description: The id of the webhook.
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  webhook:
+                    allOf:
+                      - $ref: "#/components/schemas/webhook"
+                    description: "The webhook, with its new signing `secret`. No other method returns it: store it now."
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                example-1:
+                  value:
+                    webhook:
+                      id: c000000000000000000000053
+                      accessId: c000000000000000000000051
+                      url: https://notifications.service.com/pryv
+                      minIntervalMs: 5000
+                      maxRetries: 5
+                      currentRetries: 0
+                      state: active
+                      signed: true
+                      runCount: 2
+                      failCount: 0
+                      lastRun:
+                        status: 200
+                        timestamp: 1735686000
+                      runs:
+                        - status: 200
+                          timestamp: 1735686000
+                        - status: 200
+                          timestamp: 1735682400
+                      created: 1735603200
+                      createdBy: c000000000000000000000051
+                      modified: 1735603200
+                      modifiedBy: c000000000000000000000051
+                      secret: whsec_Qe8Lw2Zr5Tn0Hs7Kd4Vb1Mx6Gc9Pj3Fa8Uy2Wo5Ri7N
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The webhook was not created by this access (and the access is not personal), or the caller may not see the webhook's credentials.
+          x-pryv-error-ids:
+            - forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "404":
+          description: |-
+            Specific errors:
+
+            - `unknown-resource`: No webhook with this id.
+          x-pryv-error-ids:
+            - unknown-resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
   /webhooks/{id}/test:
     post:
       operationId: webhooks.test
@@ -3370,7 +3485,7 @@ paths:
       description: |-
         Sends a post request containing a message called `test` to the URL of the specified webhook's `url`. You can only test webhooks with the access that was used to create them, unless you are using a personal token.
 
-        The call follows the same rules as the webhook's own calls (destination checked, no redirect followed, platform timeout). Whatever the reason of a failure, the answer is the same error.
+        The call follows the same rules as the webhook's own calls (destination checked, no redirect followed, platform timeout) and, for a webhook with a secret, carries the same `Pryv-Signature` header. Whatever the reason of a failure, the answer is the same error.
 
         Refused (`403 forbidden`) for an access carrying the feature permission `webhooks: forbidden`.
       parameters:
@@ -3406,6 +3521,7 @@ paths:
                       maxRetries: 5
                       currentRetries: 0
                       state: active
+                      signed: true
                       runCount: 0
                       failCount: 0
                       lastRun: {}
@@ -6783,13 +6899,19 @@ components:
                   - selfRevoke
                   - secretSharing
                   - webhooks
+                  - accessCreation
+                  - selfAudit
                 description: |-
                   To be used only with `setting` property.
                   - `selfRevoke`: with `forbidden`, the access cannot call `accesses.delete {id}` on itself (self revocation).
                   - `secretSharing`: with `forbidden`, the access cannot create one-time shared secrets.
                   - `webhooks`: with `forbidden`, the access cannot create, update or test webhooks, and the webhooks it owns do not fire.
+                  - `accessCreation`: with `forbidden`, the access cannot create accesses nor webhooks; it still manages the accesses it created.
+                  - `selfAudit`: with `forbidden`, the access has no read permission on its own audit stream (`:_audit:access-{id}`).
 
-                  An access carrying `secretSharing` or `webhooks` as `forbidden` passes the entry on to every access it creates; asking for `allowed` on such a child is refused.
+                  The set of names is closed. Since the release after 2.0.0-rc.88, any other name is refused where permissions are submitted ([create access](https://pryv.github.io/reference/#methods-accesses-accesses-create), [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update), [check app authorization](https://pryv.github.io/reference/#methods-accesses-accesses-checkApp), with `400 invalid-parameters-format`); an access that already holds such a name keeps it and works as before.
+
+                  An access carrying `secretSharing`, `webhooks` or `accessCreation` as `forbidden` passes the entry on to every access it creates; asking for `allowed` on such a child is refused.
               setting:
                 type: string
                 enum:
@@ -6834,7 +6956,7 @@ components:
             Classes, first match wins (`last` is the part of the method id after its last dot; a method id without a dot is its own `last`):
             1. `auth.*`, `mfa.*`, `oauth.*`, `sso.*` are `session`;
             2. `read` when `last` starts with `get`, `list`, `check` or `retrieve`, or is `info`, `usernameChanges`, `controlledStatus` or `extIdHolds`;
-            3. `write` when `last` starts with `create`, `update`, `delete`, `set`, `replace`, `claim`, `release`, `change`, `accept`, `refuse`, `cancel`, `detach`, `dismiss`, `issue`, `notify`, `request`, `reset`, `verify`, `test`, `transfer`, `deactivate` or `erase`, or is `adminRelease` or `extIdRelease`;
+            3. `write` when `last` starts with `create`, `update`, `delete`, `set`, `replace`, `claim`, `release`, `change`, `accept`, `refuse`, `cancel`, `detach`, `dismiss`, `issue`, `notify`, `request`, `reset`, `verify`, `test`, `transfer`, `deactivate`, `erase` or `rotate`, or is `adminRelease` or `extIdRelease`;
             4. anything else is `other`.
 
             The same classes count the audit trail over time in [get audit summary](https://pryv.github.io/reference/#methods-audit-audit-getSummary) (from 2.0.0-rc.86).
@@ -7019,6 +7141,10 @@ components:
             - active
             - inactive
           description: The current state of the Webhook. An inactive Webhook will not make any HTTP call when changes occur. It must be activated using the [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) method. Set by the server at creation (`active`); alterable with an update.
+        signed:
+          type: boolean
+          readOnly: true
+          description: "`true` when the webhook has a signing secret, so its calls carry the `Pryv-Signature` header. A webhook created before signed calls were introduced has none (`false`) until [rotate webhook secret](https://pryv.github.io/reference/#methods-webhooks-webhooks-rotateSecret) gives it one. The secret itself is never part of the webhook as read."
         runCount:
           type: number
           readOnly: true
@@ -7100,6 +7226,8 @@ components:
         When the webhooks service is booted, it will send a `webhooksServiceBoot` message to all active webhooks. This allows to query the API for potentially missed notifications during its down time.
 
         Only the app access used to create the webhook or a personal access can retrieve and modify it. This is meant to separate the responsibilities between the actor that sets the webhooks and the one(s) that consume the data following the webhook setup.
+
+        A webhook has a signing secret (`whsec_` followed by 43 characters), returned once by [create webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-create) and by [rotate webhook secret](https://pryv.github.io/reference/#methods-webhooks-webhooks-rotateSecret), never by any other method. Each call of a webhook with a secret carries a `Pryv-Signature: t=<unix seconds>,v1=<hex>` header, where `v1` is the HMAC-SHA256, keyed with the whole secret string (UTF-8), of `t`, a `.` and the exact bytes of the request body. See [verify the signature](https://pryv.github.io/guides/webhooks/#verify-the-signature) for the receiver's side.
     item-deletion:
       type: object
       properties:

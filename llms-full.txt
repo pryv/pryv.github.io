@@ -28,7 +28,7 @@ You call API methods by sending a corresponding Socket.IO [`{method-id}`](#metho
 Get notified when data changes by subscribing to messages. Available messages are: - `eventsChanged` - `streamsChanged` - `accessesChanged` - `systemBoot` (webhooks only) Messages do not include the content of the changes, but they describe
 
 ### With websockets
-Get notified of data changes in a web application using websockets.
+Get notified of data changes in a web application using websockets. An open connection does not keep a personal session alive by itself (from the release after open-pryv.io 2.0.0-rc.88): the server re-checks each connection's access periodi
 
 ### Scoped subscriptions (websockets)
 By default a websocket connection receives the coarse `eventsChanged` / `streamsChanged` / `accessesChanged` messages above for **every** change in the account. You can instead register one or more **named scopes** so the server wakes you o
@@ -298,6 +298,11 @@ Parameters: id, update
 ### Delete webhook
 `DELETE /webhooks/{id}`
 Deletes the specified webhook. You can only delete webhooks with the access that was used to create them, unless you are using a personal token.
+Parameters: id
+
+### Rotate webhook secret
+`POST /webhooks/{id}/rotate-secret`
+Replaces the webhook's signing secret and returns the new one. The replacement is immediate, with no overlap: the next call of the webhook is signed with the new secret only, so the receiver should accept both secrets while it switches. A w
 Parameters: id
 
 ### Test webhook
@@ -614,6 +619,32 @@ Parameters: namespace, force
 Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location
 Parameters: namespace, blindedValue, reason
 
+### Account auto-deletion
+Support actions on an account's [auto-deletion](/customer-resources/account-auto-deletion/) schedule (from the release after open-pryv.io 2.0.0-rc.88). Served under `/system/admin/` with the admin key, by the core that hosts the account.
+
+#### Stop a pending deletion
+`POST /system/admin/auto-deletion/clear`
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
+Parameters: username, reason, removeSetting
+
+### Erasures
+The [erasure ledger](/customer-resources/backup/#proof-of-erasure-the-erasure-ledger): one durable record per erased account, kept in the platform database after the account is gone (from the release after open-pryv.io 2.0.0-rc.88). A recor
+
+#### List erasures
+`GET /system/admin/erasures`
+Lists the erasure records with an erasure time at or after `since`, oldest first (ordered by `deletedAt`, then `userIdHash`), one page at a time. Pass the answer's `next` as `after` to get the next page. A record can arrive after later ones
+Parameters: since, limit, after
+
+#### Look up an erasure
+`POST /system/admin/erasures/lookup`
+Tells whether an account of this user id, or of this username (any case), was erased, and when. A POST so that the id or name looked up stays out of URLs and access logs. The name is the one the account held when erased: its aliases are not
+Parameters: userId, username
+
+### Get the effective configuration
+`GET /system/admin/config/effective`
+The configuration the answering core runs with (from the release after open-pryv.io 2.0.0-rc.88), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical m
+Parameters: digest
+
 ## Service
 Methods for collecting service information such as details about the platform and the API, connected apps or hostings (core server locations).
 
@@ -685,8 +716,8 @@ Parameters: requestingAppId, requestedPermissions, returnURL, clientData, creden
 
 ### Poll access request
 `GET /reg/access/{key}`
-Polls the status of a pending access request. The requesting app calls this periodically until it receives `ACCEPTED`, `REFUSED`, or `ERROR`. Possible statuses: `NEED_SIGNIN` (waiting), `ACCEPTED` (token issued), `REFUSED`, `ERROR`.
-Parameters: key
+Polls the status of a pending access request. The requesting app calls this periodically until it receives `ACCEPTED`, `REFUSED`, or `ERROR`. Possible statuses: `NEED_SIGNIN` (waiting), `ACCEPTED` (token issued), `REFUSED`, `ERROR`. A reque
+Parameters: key, authPage
 
 ### Accept/Refuse access request
 `POST /reg/access/{key}`
