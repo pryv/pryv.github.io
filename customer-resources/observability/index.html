@@ -102,7 +102,7 @@
 <td><code dir="auto">method.id</code>, <code dir="auto">error.code</code></td>
 </tr>
 <tr>
-<td><code dir="auto">audit.records.lost</code> (from the release after 2.0.0-rc.88)</td>
+<td><code dir="auto">audit.records.lost</code> (from 2.0.0-rc.90)</td>
 <td><code dir="auto">audit.record.kind</code>, <code dir="auto">audit.loss.reason</code></td>
 </tr>
 <tr>
@@ -178,8 +178,8 @@
 <li><strong>Coverage is the API method surface.</strong> Requests are measured where the core dispatches API methods, which covers HTTP and socket calls alike. Background work (certificate renewal, webhook delivery, mail) is not instrumented yet.</li>
 <li><strong>Metrics are delta-reported per interval</strong>, so a backend configured to expect cumulative values will need its usual OTLP delta handling.</li>
 <li><strong>Aggregation trades detail for privacy</strong>, by decision. If you need the exact sequence of an incident, the source is your own logs, not this telemetry.</li>
-<li><strong>A failing backend never affects the API.</strong> A send is abandoned after 10 seconds (from the release after 2.0.0-rc.88). Send failures are counted and logged locally; buffers are bounded and drop rather than grow.</li>
-<li><strong>Telemetry is sent when a core stops</strong> (from the release after 2.0.0-rc.88). On a normal stop each API worker sends what it has aggregated, within 2 seconds. Still lost: up to one reporting interval when a worker is killed or crashes, or when the endpoint does not answer in that time. Earlier releases lost that interval at every restart.</li>
+<li><strong>A failing backend never affects the API.</strong> A send is abandoned after 10 seconds (from 2.0.0-rc.90). Send failures are counted and logged locally; buffers are bounded and drop rather than grow.</li>
+<li><strong>Telemetry is sent when a core stops</strong> (from 2.0.0-rc.90). On a normal stop each API worker sends what it has aggregated, within 2 seconds. Still lost: up to one reporting interval when a worker is killed or crashes, or when the endpoint does not answer in that time. Earlier releases lost that interval at every restart.</li>
 <li><strong>Third-party processing.</strong> Understand your jurisdiction’s requirements before shipping metadata to a vendor cloud, and prefer a self-hosted collector if you would rather not add a processor at all.</li>
 <li><strong>Ingested telemetry usually cannot be deleted on demand.</strong> Most vendors have no self-service purge; data expires with the account’s retention window. Worth knowing before enabling, because a misconfiguration cannot be taken back.</li>
 <li><strong>Earlier versions behaved differently.</strong> Releases before this one used an in-process vendor agent, and a configuration defect meant that agent ran on its own defaults: request URLs, the <code dir="auto">Host</code> header, route parameters carrying the username, and forwarded application log records all reached the vendor. If you enabled observability on an earlier version, assume that was the case for as long as it was on, and check what your account holds.</li>

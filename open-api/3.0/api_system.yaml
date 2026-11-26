@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 2689dfa
+  commit: 07e5f25
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -555,11 +555,11 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
-        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+        An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
 
         Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
       x-pryv-server: core
@@ -601,9 +601,6 @@ paths:
                   removedSetting:
                     type: boolean
                     description: The holder's own schedule was removed.
-                  transferCancelled:
-                    type: boolean
-                    description: An open transfer claim window was cancelled.
                   was:
                     type: object
                     description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
@@ -624,7 +621,6 @@ paths:
                   value:
                     cleared: true
                     removedSetting: false
-                    transferCancelled: false
                     notified: mail
         "400":
           description: |-
@@ -650,17 +646,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
-        "409":
-          description: |-
-            Specific errors:
-
-            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
-          x-pryv-error-ids:
-            - auto-deletion-transfer-claimed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
         "451":
           description: |-
             Specific errors:
@@ -668,17 +653,6 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
-        "503":
-          description: |-
-            Specific errors:
-
-            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
-          x-pryv-error-ids:
-            - api-unavailable
           content:
             application/json:
               schema:
@@ -731,7 +705,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.
@@ -882,7 +856,7 @@ paths:
       x-pryv-method-ids:
         - config.effective.get
       description: |-
-        The configuration the answering core runs with (from the release after open-pryv.io 2.0.0-rc.88), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force), a configuration baseline, or comparing cores. It shows configured values, not that a control works. Per core and per API worker: call each core (see `GET /system/admin/cores`); values only the master process sets are not in it. Audited without a user, logged, never cached (`Cache-Control: no-store`).
+        The configuration the answering core runs with (from open-pryv.io 2.0.0-rc.90), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force), a configuration baseline, or comparing cores. It shows configured values, not that a control works. Per core and per API worker: call each core (see `GET /system/admin/cores`); values only the master process sets are not in it. Audited without a user, logged, never cached (`Cache-Control: no-store`).
 
         **Entries.** `keys` maps each dotted path (`http.port`, `oauth.signingKeys.0.kid`; a `.` inside a name is written `\.`) to `{ value, source, scope }`, sorted. `source` is the layer that set the value: `default-file`, `base-file` (the `--config` or `NODE_ENV` file), `override-file`, `bootstrap-file`, `env`, `argv`, `derived` (computed at boot), `service-info`, `shipped-plugin`, `built-in`, or `platform-db` for an observability value a platform setting decides. `scope` is `platform` when every core of the platform is expected to hold the same value, `core` when it differs by design (host, ports, paths, local credentials, local tuning). Only the sections of the shipped `default-config.yml` (plus `service`, `serviceInfoUrl`, `accessState`) are reported: other environment variables and command-line flags never are, and unknown top-level keys of the configuration files are listed by name in `configMeta.unknownTopLevelKeys`.
 
@@ -988,7 +962,10 @@ paths:
         - Service
       x-pryv-method-ids:
         - hostings.get
-      description: Get the list of all available hostings for data storage locations.
+      description: |-
+        Get the list of all available hostings for data storage locations.
+
+        The keys of the `hostings` objects are the values the `hosting` parameter of [Create user](https://pryv.github.io/reference-system/#create-user) accepts. On a multi-core platform, a core configured without a hosting (`core:hosting`) belongs to the hosting `default`; without a `hostings` configuration the only key listed is `default`, and it stands for any core. Cores of different hostings may fall under different rules (a jurisdiction, a regulation): from open-pryv.io 2.0.0-rc.90 a registration for a hosting that no available core serves is refused rather than placed on another core.
       x-pryv-server: register
       responses:
         "200":
@@ -1183,6 +1160,9 @@ paths:
                 emailProof:
                   type: string
                   description: The proof that the holder controls `email`, from [verify an email challenge](https://pryv.github.io/reference-system/#verify-an-email-challenge). Required on platforms that require email verification at registration; ignored otherwise.
+                hosting:
+                  type: string
+                  description: (Multi-core platform) The key of the hosting to create the account in, as [Get hostings](https://pryv.github.io/reference-system/#get-hostings) lists them. The account is created on an available core of that hosting, whichever core received the request. Without it, the account is placed on any available core. From open-pryv.io 2.0.0-rc.90, a hosting that no available core serves refuses the registration with `400 invalid-parameters-format` (see below) before anything is reserved; earlier releases created the account on the core that received the request, whatever its hosting.
                 externalId:
                   type: object
                   description: "A record id of your system to link to the new account: `{ namespace, blindedValue, mode? }`, as in the `externalId` of the [auth request](https://pryv.github.io/reference/#auth-request) (see [External ids](https://pryv.github.io/customer-resources/external-ids/)). An id nobody holds is linked to the new account. An id another account holds leaves the new account unlinked in `hint` mode (send the user to sign in with the account that holds it), and refuses the registration with `409 external-id-already-claimed` in `forced` mode, before anything is reserved. A malformed value or an unknown namespace refuse the registration before anything is reserved. Requires an open-pryv.io release later than 2.0.0-rc.56, and 2.0.0-rc.59 or later for the `forced` mode (an older core refuses it with `invalid-parameters-format`)."
@@ -1230,6 +1210,8 @@ paths:
             Specific errors:
 
             - `invalid-parameters-format`: A parameter is missing or malformed, the password does not match password complexity rules (if enabled), or the `externalId` is malformed or names an unknown namespace (`data.param` names the field, never the value). For the registration fields, each entry of the `data` array carries a `code` naming the field and the fault: `appid-invalid`, `username-required`, `username-invalid`, `password-required`, `password-invalid`, `email-required`, `email-invalid`, `invitationToken-invalid`, `referer-invalid` or `language-invalid` (with `message` and `param`).
+
+            (Multi-core platform, from open-pryv.io 2.0.0-rc.90) No available core serves the requested `hosting`: `data: { param: 'hosting', reason }`, where `reason` is `hosting-unknown` (no core of the platform has this hosting) or `hosting-unavailable` (its cores take no new account). Nothing is reserved. Choose a hosting [Get hostings](https://pryv.github.io/reference-system/#get-hostings) lists as available, or leave `hosting` out.
           x-pryv-error-ids:
             - invalid-parameters-format
           content:
@@ -1274,8 +1256,10 @@ paths:
             Specific errors:
 
             - `cross-core-registration-failed`: (Multi-core platform) The registration landed on one core for another core's hosting, and that core could not take it: it is unreachable, or it refused the forward itself. Nothing is created; retry later. A refusal of the registration by that core (e.g. `409 item-already-exists`) is answered as that core answered it. From open-pryv.io 2.0.0-rc.62 (earlier releases answer `500 unexpected-error` in these cases, and for any refusal by the other core).
+            - `api-unavailable`: (Multi-core platform, from open-pryv.io 2.0.0-rc.90) The platform database did not answer within the wait (a leader change, or the core cannot reach it), so the core could not check the username, the invitation or the hosting. Retry after the `Retry-After` header (2 seconds). See [api-unavailable](https://pryv.github.io/reference/#basics-errors-usual-errors).
           x-pryv-error-ids:
             - cross-core-registration-failed
+            - api-unavailable
           content:
             application/json:
               schema:
@@ -1415,7 +1399,7 @@ paths:
       description: |-
         First step of the email verification at registration, on platforms where the operator requires a proved address before an account is created (`account.emailVerification.requireAtRegistration`, off by default). Mails a one-time code to the address; exchange it with [verify an email challenge](https://pryv.github.io/reference-system/#verify-an-email-challenge) for the `emailProof` that [create user](https://pryv.github.io/reference-system/#create-user) then requires. See the [email verification guide](https://pryv.github.io/guides/email-verification/).
 
-        The code has 10 characters (8 before the release after 2.0.0-rc.88), shown as `XXXXX-XXXXX`; it is single-use and short-lived (10 minutes by default). Requesting a new code invalidates the previous one for that address. No authentication; the limits are kept per address. On a DNS-less setup the route is `https://{hostname}/reg/email-challenge`.
+        The code has 10 characters (8 before 2.0.0-rc.90), shown as `XXXXX-XXXXX`; it is single-use and short-lived (10 minutes by default). Requesting a new code invalidates the previous one for that address. No authentication; the limits are kept per address. On a DNS-less setup the route is `https://{hostname}/reg/email-challenge`.
       x-pryv-server: register
       requestBody:
         required: true
@@ -2414,8 +2398,11 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
+
+        **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
+        - `unsupported-operation` (501): The data store holding the resource does not support this operation, e.g. creating a stream in a store without streams, or changing or deleting a read-only account event. Up to open-pryv.io 2.0.0-rc.89 this answer had the id `api-unavailable` (also with status 501); a client keying on that id with a 501 should accept `unsupported-operation` as well.
         - `user-account-relocated` (301): The user has relocated her account to another server. Both the `Location` header and the error's `data` contain the equivalent URL pointing to the physical server now hosting the user's account. This error can only occur between the moment the account is relocated and the moment your DNS is updated to point to the new server. So we're stretching the HTTP convention a little, in that the returned URL should not be used permanently (only until `{username}.pryv.me` points to the correct server again). It's up to you to decide whether to keep it for the duration of the session (if you use sessions), for a given time, etc.
         - `user-intervention-required` (402): The request cannot be served temporarily because the user's account has exceeded its limits. The user must log into her account and fix the issue.
         - `wrong-core` (421): **Multi-core deployments only.** The request reached a core that does not host the requested user account.
@@ -2440,6 +2427,7 @@ components:
         - unsupported-content-type
         - unavailable-method
         - api-unavailable
+        - unsupported-operation
         - user-account-relocated
         - user-intervention-required
         - wrong-core

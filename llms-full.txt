@@ -28,7 +28,7 @@ You call API methods by sending a corresponding Socket.IO [`{method-id}`](#metho
 Get notified when data changes by subscribing to messages. Available messages are: - `eventsChanged` - `streamsChanged` - `accessesChanged` - `systemBoot` (webhooks only) Messages do not include the content of the changes, but they describe
 
 ### With websockets
-Get notified of data changes in a web application using websockets. An open connection does not keep a personal session alive by itself (from the release after open-pryv.io 2.0.0-rc.88): the server re-checks each connection's access periodi
+Get notified of data changes in a web application using websockets. An open connection does not keep a personal session alive by itself (from open-pryv.io 2.0.0-rc.90): the server re-checks each connection's access periodically without exte
 
 ### Scoped subscriptions (websockets)
 By default a websocket connection receives the coarse `eventsChanged` / `streamsChanged` / `accessesChanged` messages above for **every** change in the account. You can instead register one or more **named scopes** so the server wakes you o
@@ -430,17 +430,7 @@ Returns the account's auto-deletion schedule: the policy in effect and where it 
 ### Set auto-deletion
 `PUT /account/auto-deletion`
 Sets when the account is deleted. Requires a personal access token of the account's own sign-in: a delegate's token is refused, even with the password. Answers the schedule under the new setting, as [get auto-deletion](#methods-account-acco
-Parameters: mode, date, inactivityDays, action, transfer, acknowledgeNoReminders, password
-
-### Claim a transferred account
-`POST /account/auto-deletion/transfer-claim`
-Claims an account its holder set to be transferred, with the token of the claim link mailed to the beneficiary (no access token: the link is the credential). Called on the core of the account being transferred (the username in the link), wi
-Parameters: appId, token, claimant
-
-### Decline a transfer
-`POST /account/auto-deletion/transfer-decline`
-Declines a transfer, with the token of the decline link mailed to the beneficiary (no access token: the link is the credential). Not available inside a batch call; same trusted app verification as [claim](#methods-account-account-transferCl
-Parameters: appId, token
+Parameters: mode, date, inactivityDays, action, acknowledgeNoReminders, password
 
 ### Request password reset
 `POST /account/request-password-reset`
@@ -620,15 +610,15 @@ Removes the link between an id and the account that holds it, so the right accou
 Parameters: namespace, blindedValue, reason
 
 ### Account auto-deletion
-Support actions on an account's [auto-deletion](/customer-resources/account-auto-deletion/) schedule (from the release after open-pryv.io 2.0.0-rc.88). Served under `/system/admin/` with the admin key, by the core that hosts the account.
+Support actions on an account's [auto-deletion](/customer-resources/account-auto-deletion/) schedule (from open-pryv.io 2.0.0-rc.90). Served under `/system/admin/` with the admin key, by the core that hosts the account.
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
 Parameters: username, reason, removeSetting
 
 ### Erasures
-The [erasure ledger](/customer-resources/backup/#proof-of-erasure-the-erasure-ledger): one durable record per erased account, kept in the platform database after the account is gone (from the release after open-pryv.io 2.0.0-rc.88). A recor
+The [erasure ledger](/customer-resources/backup/#proof-of-erasure-the-erasure-ledger): one durable record per erased account, kept in the platform database after the account is gone (since open-pryv.io 2.0.0-rc.89). A record names the accou
 
 #### List erasures
 `GET /system/admin/erasures`
@@ -642,7 +632,7 @@ Parameters: userId, username
 
 ### Get the effective configuration
 `GET /system/admin/config/effective`
-The configuration the answering core runs with (from the release after open-pryv.io 2.0.0-rc.88), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical m
+The configuration the answering core runs with (from open-pryv.io 2.0.0-rc.90), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force),
 Parameters: digest
 
 ## Service
@@ -650,7 +640,7 @@ Methods for collecting service information such as details about the platform an
 
 ### Get hostings
 `GET /hostings`
-Get the list of all available hostings for data storage locations.
+Get the list of all available hostings for data storage locations. The keys of the `hostings` objects are the values the `hosting` parameter of [Create user](#create-user) accepts. On a multi-core platform, a core configured without a hosti
 
 ### Get apps
 `GET /apps`
@@ -667,7 +657,7 @@ Methods for managing users.
 ### Create user
 `POST /users`
 Creates a new user account. The method's parameters can be customized with the [system streams configuration](/customer-resources/system-streams/). Enforces password complexity rules if enabled (set via the corresponding platform settings).
-Parameters: appId, username, password, email, invitationToken, language, referer, emailProof, externalId
+Parameters: appId, username, password, email, invitationToken, language, referer, emailProof, hosting, externalId
 
 ### Check username
 `GET /{username}/check_username`
