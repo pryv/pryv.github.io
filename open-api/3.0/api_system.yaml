@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 07e5f25
+  commit: 16b2486
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -466,7 +466,7 @@ paths:
       description: |-
         Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location` header): send the call again there. The answer never names the account.
 
-        The account that held the id gets an `account.externalIds.adminRelease` entry in its own audit trail (the namespace and the reason, never the value) and, when the platform sends mail, the `external-id-released` mail with the namespace label and the reason (setting `services.email.enabled.externalIdReleased`, template `services.email.externalIdReleasedTemplate`). The holder reads the reason as written: keep it factual and free of anyone else's data. A failed mail does not undo the release. The call itself is audited without a user. See the guide, [Releasing an id claimed by the wrong account](https://pryv.github.io/customer-resources/external-ids/#releasing-an-id-claimed-by-the-wrong-account).
+        The account that held the id gets an `account.externalIds.adminRelease` entry in its own audit trail (the namespace and the reason, never the value) and, when the platform sends mail, the `external-id-released` mail with the namespace label and the reason (setting `services.email.sendExternalIdReleased`, `services.email.enabled.externalIdReleased` up to 2.0.0-rc.90; template `services.email.externalIdReleasedTemplate`). The holder reads the reason as written: keep it factual and free of anyone else's data. A failed mail does not undo the release. The call itself is audited without a user. See the guide, [Releasing an id claimed by the wrong account](https://pryv.github.io/customer-resources/external-ids/#releasing-an-id-claimed-by-the-wrong-account).
       x-pryv-server: core
       requestBody:
         required: true
@@ -1843,6 +1843,9 @@ paths:
                 clientData:
                   type: object
                   description: Optional metadata the requesting app wants to attach to the request.
+                token:
+                  type: string
+                  description: A token the app chooses for the access; the auth page applies it through [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). Omit it to get a generated one (25 characters). Since 2.0.0-rc.90 a token shorter than 16 characters after slugification is refused up front with `400 invalid-parameters`, before the user signs in, rather than failing after consent.
                 credentialHandoff:
                   type: string
                   description: Ask that the token be delivered through a one-time shared secret rather than returned in the poll. The only accepted value is `shared-secret`; anything else is a `400 invalid-parameters`. When the server understands it, the `ACCEPTED` poll carries a `handoff` key instead of `token` (see [Poll access request](https://pryv.github.io/reference-system/#poll-access-request)) and the 201 echoes `credentialHandoff` back. An older core drops the field and echoes nothing, so the request degrades to inline `token` delivery.
