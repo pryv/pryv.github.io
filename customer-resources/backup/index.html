@@ -126,6 +126,7 @@
 <li><code dir="auto">--skip-conflicts</code> — leave conflicting users alone; only import the rest.</li>
 </ul>
 <p>With <code dir="auto">audit.onUserDelete: keep</code>, from 2.0.0-rc.91, <code dir="auto">--overwrite</code> does not clear the account’s audit trail: see <a href="#the-audit-trail-of-a-restored-account">The audit trail of a restored account</a>.</p>
+<p>On a running core, from 2.0.0-rc.92, the restore tells the API workers to drop their cached streams and accesses of every account it wrote, so reads see the restored data at once (output line “Caches: the running core’s workers were told …”). When it cannot reach them it prints a warning: restart the API, or the workers may use the former streams and accesses for up to <code dir="auto">caching:accessMaxAgeSeconds</code>. Earlier releases send nothing: restore an account while it is idle, or restart the API after the restore.</p>
 <p>Restore auto-detects an encrypted backup (from its <code dir="auto">encryption.json</code>) and asks for the matching secret:</p>
 <ul>
 <li><code dir="auto">--private-key recipient.key.pem</code> (plus <code dir="auto">--private-key-passphrase</code> if the key file is itself passphrase-protected) for a backup made with <code dir="auto">--recipient-pubkey</code>.</li>
