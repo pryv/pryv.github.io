@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 33bc29d
+  commit: 126c385
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -577,11 +577,11 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
-        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+        An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
 
         Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
       x-pryv-server: core
@@ -623,9 +623,6 @@ paths:
                   removedSetting:
                     type: boolean
                     description: The holder's own schedule was removed.
-                  transferCancelled:
-                    type: boolean
-                    description: An open transfer claim window was cancelled.
                   was:
                     type: object
                     description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
@@ -646,7 +643,6 @@ paths:
                   value:
                     cleared: true
                     removedSetting: false
-                    transferCancelled: false
                     notified: mail
         "400":
           description: |-
@@ -672,17 +668,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
-        "409":
-          description: |-
-            Specific errors:
-
-            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
-          x-pryv-error-ids:
-            - auto-deletion-transfer-claimed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
         "451":
           description: |-
             Specific errors:
@@ -690,17 +675,6 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
-        "503":
-          description: |-
-            Specific errors:
-
-            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
-          x-pryv-error-ids:
-            - api-unavailable
           content:
             application/json:
               schema:
@@ -753,7 +727,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `transfer-fallback` and `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.
@@ -1873,6 +1847,9 @@ paths:
                 requestingAppId:
                   type: string
                   description: The id of the app requesting access.
+                requesterDisplay:
+                  type: object
+                  description: "How the auth page names the app: `{ name, logoUri?, purpose? }`. `name` and `purpose` are a text or a map of texts by language code (1 to 32 languages); the caps count the stored form (trimmed, NFC-normalised) in UTF-16 code units: `name` 1 to 64, with at least one letter or digit, `purpose` 1 to 140. Refused characters, in the text as sent: control, format (zero-width, bidi, and the zero-width joiner and non-joiner on purpose), private-use, surrogate, unassigned, line and paragraph separators, and variation selectors (U+FE0F is allowed only after a symbol or emoji). `logoUri` is an https URL without user information or fragment, stored and served in its canonical URL form (as a browser parses it, an international host in its `xn--` form), at most 2048 characters in that form. Self-declared and unverified: the auth page shows the name with a fixed \"not verified\" note and the raw `requestingAppId`, and prefers the platform's app catalog entry when there is one (see the [auth request](https://pryv.github.io/reference/#auth-request)). A malformed value is a `400 invalid-parameters` naming the key, never the value; `null` is the same as not sending it; unknown keys inside are ignored. With `access.requesterDisplay: off` (default `declared`) a well-formed value is accepted and ignored, a malformed one still refused. A `logoUri` whose host (`host`, or `host:port` for a port other than 443), matched on the canonical form, is not in `access.logoHosts` (default empty) is dropped. The request's size ceiling (`access:maxRequestBytes`) still applies. Not kept on the created access. Requires open-pryv.io 2.0.0-rc.94 or later."
                 requestedPermissions:
                   type: array
                   items:
@@ -1946,6 +1923,9 @@ paths:
                     enum:
                       - true
                     description: "Echoed as `true` only when the request carried `actAsManagedOnly: true` and the server understood it. The `NEED_SIGNIN` poll carries it too, for the auth page."
+                  requesterDisplay:
+                    type: object
+                    description: Echoed as stored (texts trimmed and NFC-normalised, `logoUri` in its canonical URL form, or left out when dropped for its host) only when the request carried it and the server stored it. Absent from an older core and when `access.requesterDisplay` is `off`. The `NEED_SIGNIN` poll carries the same value for the auth page.
                   meta:
                     $ref: "#/components/schemas/meta"
         default:
@@ -2012,6 +1992,9 @@ paths:
                     enum:
                       - true
                     description: (When `NEED_SIGNIN`) `true` when the request asked that the access be granted for an account the user manages only. Absent otherwise, and never on `ACCEPTED`.
+                  requesterDisplay:
+                    type: object
+                    description: (When `NEED_SIGNIN`) The request's stored `requesterDisplay` (`name`, `logoUri` in its canonical form when its host is allowed, `purpose`), for the auth page. Absent when the request carried none or the server did not store it, and never on `ACCEPTED`, `REFUSED` or `ERROR`. The auth page's acceptance or refusal cannot set or change it.
                   reasonId:
                     type: string
                     description: (When `REFUSED` or `ERROR`) The reason code the auth page posted. `REFUSED_MANDATORY_CONSENT` means the user declined a mandatory invite of `cmcInvites`; `MANDATORY_CONSENT_FAILED` that a mandatory invite could not be accepted (`message` names the invite and the error id); `MANAGED_ACCOUNT_UNAVAILABLE` that the request asked for `actAsManagedOnly` and the user had no managed account to grant the access for (`message` names the cause).
@@ -2449,7 +2432,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
