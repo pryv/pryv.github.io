@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 126c385
+  commit: f4326d6
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -486,7 +486,7 @@ paths:
       x-pryv-method-ids:
         - extIdRelease
       description: |-
-        Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location` header): send the call again there. The answer never names the account.
+        Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location` header) to the admin key: send the call again there. From open-pryv.io 2.0.0-rc.96 an administrator session gets `400 invalid-operation` with `data.homeCoreUrl` (the core to ask) instead: a browser following a `307` to another origin drops the session's `Authorization` header. The answer never names the account.
 
         The account that held the id gets an `account.externalIds.adminRelease` entry in its own audit trail (the namespace and the reason, never the value) and, when the platform sends mail, the `external-id-released` mail with the namespace label and the reason (setting `services.email.sendExternalIdReleased`, `services.email.enabled.externalIdReleased` up to 2.0.0-rc.90; template `services.email.externalIdReleasedTemplate`). The holder reads the reason as written: keep it factual and free of anyone else's data. A failed mail does not undo the release. The call itself is audited without a user. See the guide, [Releasing an id claimed by the wrong account](https://pryv.github.io/customer-resources/external-ids/#releasing-an-id-claimed-by-the-wrong-account).
       x-pryv-server: core
@@ -547,8 +547,10 @@ paths:
             Specific errors:
 
             - `invalid-parameters-format`: A parameter is missing or malformed, or the namespace does not exist (the value is never echoed).
+            - `invalid-operation`: From 2.0.0-rc.96, to an administrator session: another core holds the id (`data.homeCoreUrl`).
           x-pryv-error-ids:
             - invalid-parameters-format
+            - invalid-operation
           content:
             application/json:
               schema:
@@ -557,7 +559,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `unknown-resource`: No account holds this id. Also when this core's index names it for an account that no longer exists here: the reconcile (`bin/reconcile-user-cores.js --ext-ids`) cleans such a row.
+            - `unknown-resource`: No account holds this id (from 2.0.0-rc.96 with `data.id: 'unknown-external-id'`; the message is unchanged). Also when this core's index names it for an account that no longer exists here: the reconcile (`bin/reconcile-user-cores.js --ext-ids`) cleans such a row.
           x-pryv-error-ids:
             - unknown-resource
           content:
@@ -577,11 +579,11 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header) to the admin key, and from open-pryv.io 2.0.0-rc.96 `400 invalid-operation` with `data.homeCoreUrl` to an administrator session.
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
-        An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
 
         Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
       x-pryv-server: core
@@ -623,6 +625,9 @@ paths:
                   removedSetting:
                     type: boolean
                     description: The holder's own schedule was removed.
+                  transferCancelled:
+                    type: boolean
+                    description: An open transfer claim window was cancelled.
                   was:
                     type: object
                     description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
@@ -643,13 +648,14 @@ paths:
                   value:
                     cleared: true
                     removedSetting: false
+                    transferCancelled: false
                     notified: mail
         "400":
           description: |-
             Specific errors:
 
             - `invalid-parameters-format`: A parameter is missing or malformed.
-            - `invalid-operation`: `data.reason`: `date-schedule` (a holder's own date without `removeSetting`) or `erasure-in-progress`.
+            - `invalid-operation`: `data.reason`: `date-schedule` (a holder's own date without `removeSetting`) or `erasure-in-progress`. From 2.0.0-rc.96, to an administrator session: another core hosts the account (`data.homeCoreUrl`).
           x-pryv-error-ids:
             - invalid-parameters-format
             - invalid-operation
@@ -668,6 +674,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
+        "409":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "451":
           description: |-
             Specific errors:
@@ -675,6 +692,17 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
+          x-pryv-error-ids:
+            - api-unavailable
           content:
             application/json:
               schema:
@@ -727,7 +755,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `transfer-fallback` and `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.
@@ -1760,7 +1788,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `unknown-resource`: The namespace is unknown, or no account holds the id.
+            - `unknown-resource`: The namespace is unknown, or no account holds the id (from open-pryv.io 2.0.0-rc.96 with `data.id: 'unknown-external-id'`, the same for both).
           x-pryv-error-ids:
             - unknown-resource
           content:
@@ -2432,7 +2460,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.

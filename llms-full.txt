@@ -251,7 +251,7 @@ Parameters: id, includeHistory
 
 ### Create access
 `POST /accesses`
-Creates a new access. You can only create accesses whose permissions are a subset of those granted to your own access token. **v2 behaviour change** (Pryv.io ≥ 2.0.0-pre.X): when an `app` access creates a `shared` access scoped under it, th
+Creates a new access. You can only create accesses whose permissions are a subset of those granted to your own access token. A created access holds no capability its creator lacks on a stream: `create-only` writes without reading. From open
 Parameters: randomAlias
 
 ### Update access
@@ -507,7 +507,7 @@ Methods to manage account delegation: letting one account (a *delegate*, e.g. a 
 
 ### Invite a delegate
 `POST /delegations/attach-request`
-Called by a controlled account to invite another account to become its delegate. Creates a pending invite the delegate can accept with [accept a delegation](#methods-delegations-delegations-acceptAttach). Requires a personal access token.
+Called by a controlled account to invite another account to become its delegate. Creates a pending invite the delegate can accept with [accept a delegation](#methods-delegations-delegations-acceptAttach). Requires a personal access token. F
 Parameters: delegateUsername
 
 ### Accept a delegation
@@ -670,7 +670,7 @@ Support actions on an account's [auto-deletion](/customer-resources/account-auto
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
 Parameters: username, reason, removeSetting
 
 ### Erasures
@@ -803,7 +803,7 @@ The admin API is the operator-facing surface of a Pryv.io core: a set of `/syste
 A `/system` request carries one of these credentials in the `Authorization` header: - **The admin key**, verbatim (the `auth.adminAccessKey` value, not a `Bearer` token). It holds every permission. With `auth.adminAccessKeyScope: break-glas
 
 ## Step-up
-Granting or revoking roles (`roles:grant`), minting claim codes (`claimCodes:mint`), deleting an account's platform fields (`users:delete`) and writing the platform configuration keys marked so need, from an administrator session, a second 
+Granting or revoking roles (`roles:grant`), minting claim codes (`claimCodes:mint`), deleting an account's platform fields (`users:delete`), erasing an account (`users:erase`, from 2.0.0-rc.96, checked by the route's method) and writing the
 
 # Setup
 From open-pryv.io 2.0.0-rc.91. The first boot of a fresh platform: the setup code, the setup session, the first administrator. See [First boot and administrators](/customer-resources/administrators/#setup-state). The built-in setup page `GE
@@ -823,7 +823,7 @@ Parameters: code
 
 ## Make the first administrator
 `POST /system/setup/first-admin`
-Gives role `owner` at scope `platform` to an account of this core, proved by its personal token. When administrators need a second factor, the sign-in behind the token must have passed it. **Credential:** a setup session only.
+Gives role `owner` at scope `platform` to an account of this core, proved by its personal token. When administrators need a second factor, the sign-in behind the token must have passed it. From 2.0.0-rc.95 a delegate token of the account (a
 Parameters: username, personalToken
 
 ## Finish setup
@@ -852,7 +852,7 @@ What the session holds on the core that answers. Not audited. **Credential:** an
 
 ## Renew the administrator session
 `POST /system/admin/session/renew`
-Extends the session by `admin.session.ttlMinutes`, proved by a personal token of the session's own account. Sent to the session's home core. **Credential:** an administrator session, and the personal token in the body.
+Extends the session by `admin.session.ttlMinutes`, proved by a personal token of the session's own account. Sent to the session's home core. From 2.0.0-rc.95 a delegate token of the account (account delegation) is refused (404), as a wrong 
 Parameters: personalToken
 
 ## Confirm a second factor
@@ -902,7 +902,7 @@ From open-pryv.io 2.0.0-rc.92. Each core stores the records of the administratio
 
 ## Read the platform trail
 `GET /system/admin/audit`
-The records of this core's platform trail, most recent first. Each core answers for its own trail: read every core. Not itself audited. Answered with `Cache-Control: no-store`. With a `subject` or `target` filter, at most 20 000 records are
+The records of this core's platform trail, most recent first. Each core answers for its own trail: read every core. Answered with `Cache-Control: no-store`. From 2.0.0-rc.96 the reads are recorded in the trail itself, as `system.audit.read`
 Parameters: fromTime, toTime, methodId, subject, target, targetUsername, limit, skip
 
 # Platform configuration
@@ -932,8 +932,8 @@ From open-pryv.io 2.0.0-rc.92. The review acts of `bin/oauth-client.js` and the 
 
 ## List OAuth clients
 `GET /system/admin/oauth/clients`
-**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:read`.
-Parameters: queue, pending, origin, status, limit, skip
+The filters combine. From 2.0.0-rc.96 the filters and `total` apply after the region rule: a reviewer scoped to a region neither sees nor counts a client out of its reach. **Credential:** the admin key (scope `full` only), or an [administra
+Parameters: queue, pending, origin, status, level, region, owner, limit, skip
 
 ## Get an OAuth client
 `GET /system/admin/oauth/clients/{clientId}`
@@ -1103,6 +1103,11 @@ Parameters: username, invitationToken, uniqueFields, core
 `DELETE /system/users/{username}`
 Deletes only the platform-side unique / indexed fields for a user (NOT their stored data). **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:delete`. A session needs a recent se
 Parameters: username, onlyReg, dryRun
+
+## Erase an account
+`POST /system/admin/users/erase`
+From open-pryv.io 2.0.0-rc.96. Erases an account for good (GDPR Art. 17 handled by the operator): its data, attachments, series, its own audit trail (unless `audit.onUserDelete: keep`), its platform rows, its relationships with other accoun
+Parameters: username, userId, dryRun
 
 ## Delete a user (full)
 `DELETE /users/{username}`
