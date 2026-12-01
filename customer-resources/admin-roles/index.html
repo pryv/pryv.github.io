@@ -1,0 +1,339 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar class="astro-g5ptsecz"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Roles, scopes and local policy | Pryv API</title><link rel="canonical" href="https://pryv.github.io/customer-resources/admin-roles/"/><link rel="sitemap" href="/sitemap-index.xml"/><link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon-180x180-black.png"/><link rel="apple-touch-icon" sizes="152x152" href="/assets/images/apple-touch-icon-152x152-black.png"/><link rel="apple-touch-icon" sizes="120x120" href="/assets/images/apple-touch-icon-120x120-black.png"/><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://pryv.github.io/#website","name":"Pryv developer documentation","description":"API reference, guides and setup documentation for Pryv.io, the middleware for personal and health data.","url":"https://pryv.github.io/","publisher":{"@id":"https://www.pryv.com/#organization"}},{"@type":"Organization","@id":"https://www.pryv.com/#organization","name":"Pryv","url":"https://www.pryv.com/","logo":"https://pryv.github.io/assets/images/logo-256.png","sameAs":["https://github.com/pryv"]}]}</script><link rel="shortcut icon" href="/assets/images/favicon-black.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.42.6"/><meta property="og:title" content="Roles, scopes and local policy"/><meta property="og:type" content="article"/><meta property="og:url" content="https://pryv.github.io/customer-resources/admin-roles/"/><meta property="og:locale" content="en"/><meta property="og:description" content="The administrator roles of Pryv.io, the permissions each role gives, the scopes a grant can have (platform, region, zone, hosting, core), each core's local policy, and how roles are granted and revoked."/><meta property="og:site_name" content="Pryv API"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="The administrator roles of Pryv.io, the permissions each role gives, the scopes a grant can have (platform, region, zone, hosting, core), each core's local policy, and how roles are granted and revoked."/><meta property="og:image" content="https://pryv.github.io/assets/images/logo-256.png"/><script>
+	window.StarlightThemeProvider = (() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+		return {
+			updatePickers(theme = storedTheme || 'auto') {
+				document.querySelectorAll('starlight-theme-select').forEach((picker) => {
+					const select = picker.querySelector('select');
+					if (select) select.value = theme;
+					/** @type {HTMLTemplateElement | null} */
+					const tmpl = document.querySelector(`#theme-icons`);
+					const newIcon = tmpl && tmpl.content.querySelector('.' + theme);
+					if (newIcon) {
+						const oldIcon = picker.querySelector('svg.label-icon');
+						if (oldIcon) {
+							oldIcon.replaceChildren(...newIcon.cloneNode(true).childNodes);
+						}
+					}
+				});
+			},
+		};
+	})();
+</script><template id="theme-icons"><svg aria-hidden="true" class="light astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg aria-hidden="true" class="dark astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg aria-hidden="true" class="auto astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></template><link rel="stylesheet" href="/_astro/print.ehPL0gv-.css" media="print"><link rel="stylesheet" href="/_astro/middleware.U4X9vA-M.css"><script type="module" src="/_astro/page.cNngjUgL.js"></script></head><body class="astro-g5ptsecz"><a class="sl-skip-link astro-qb7clj6f" href="#_top">Skip to content</a><div class="page sl-flex astro-yntsjkba"><header class="header astro-yntsjkba"><div class="header astro-by6fddyj"><div class="title-wrapper sl-flex astro-by6fddyj"><a href="/" class="site-title sl-flex astro-6rvad3va"><img class="light:sl-hidden print:hidden astro-6rvad3va" alt src="/_astro/logo-256-white.DMlao2oW.png" width="256" height="100"><img class="dark:sl-hidden print:block astro-6rvad3va" alt src="/_astro/logo-256-black.z9IqSB9H.png" width="256" height="100"><span class="sr-only astro-6rvad3va" translate="no">Pryv API</span></a><nav class="top-nav astro-hen6hmfb" aria-label="Primary"><a href="/getting-started/" class="astro-hen6hmfb"><span class="nav-full astro-hen6hmfb">Documentation</span><span class="nav-abbr astro-hen6hmfb">Doc</span></a><a href="/reference/" class="astro-hen6hmfb">API</a><a href="https://pryv.github.io/www/" class="astro-hen6hmfb">WWW</a></nav></div><div class="sl-flex print:hidden astro-by6fddyj"><site-search class="astro-by6fddyj astro-b5kgnn7o" data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" class="astro-b5kgnn7o"><svg aria-hidden="true" class="astro-b5kgnn7o astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block astro-b5kgnn7o" aria-hidden="true">Search</span><kbd class="sl-hidden md:sl-flex astro-b5kgnn7o" style="display: none;"><kbd class="astro-b5kgnn7o">Ctrl</kbd><kbd class="astro-b5kgnn7o">K</kbd></kbd></button><dialog style="padding:0" aria-label="Search" class="astro-b5kgnn7o"><div class="dialog-frame sl-flex astro-b5kgnn7o"><button data-close-modal class="sl-flex md:sl-hidden astro-b5kgnn7o">Cancel</button><div class="search-container astro-b5kgnn7o"><div id="starlight__search" class="astro-b5kgnn7o"></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/_astro/Search.astro_astro_type_script_index_0_lang.BH3XwIQL.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group astro-by6fddyj"><div class="sl-flex social-icons astro-by6fddyj"><a class="api-version astro-o2gh7vpa" href="/reference/" title="API reference">API version: 2.0.0-pre</a><a href="https://github.com/pryv" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
+	StarlightThemeProvider.updatePickers();
+</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){StarlightThemeProvider.updatePickers(e),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden astro-yntsjkba" aria-label="Main"><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden astro-r2osgdlg"><svg aria-hidden="true" class="open-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg aria-hidden="true" class="close-menu astro-r2osgdlg astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only astro-r2osgdlg">Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane astro-yntsjkba"><div class="sidebar-content sl-flex astro-yntsjkba"><sl-sidebar-state-persist data-hash="1v396fv" class="astro-ipdry5cl"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level astro-rmhv4bp6"><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Get started</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/getting-started/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Get started with Pryv.io API</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/quickstart-docker/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Quickstart: Docker, DNS-less, HTTP-only</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Understand</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/concepts/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">API concepts</span></a></li><li class="astro-rmhv4bp6"><a href="/data-in-pryv/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Data In Pryv</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/data-modelling/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Data Modelling</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Guides</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/guides/account-delegation/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Account delegation</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/account-fields/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Requesting account fields from an app</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/app-guidelines/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">App guidelines</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/audit-logs/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Audit logs</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/consent/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Consent implementation with Pryv.io</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/cross-account-messaging/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Cross-account Messaging &amp; Consent (CMC)</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/group-accounts/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Group accounts: a practice, a team or a bridge sharing one account</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/custom-auth/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Custom Authentication</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/email-verification/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Email address verification</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/privacy-by-design/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Privacy by design and by default with Pryv.io</span></a></li><li class="astro-rmhv4bp6"><a href="https://pryv.github.io/compliance-matrix/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Compliance matrix</span></a></li><li class="astro-rmhv4bp6"><a href="/guides/webhooks/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io Webhooks</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Reference</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/reference/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">API reference</span></a></li><li class="astro-rmhv4bp6"><a href="/reference-light/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">API reference (light)</span></a></li><li class="astro-rmhv4bp6"><a href="/reference-system/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">System API</span></a></li><li class="astro-rmhv4bp6"><a href="/reference-admin/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Admin API</span></a></li><li class="astro-rmhv4bp6"><a href="/event-types/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Event types</span></a></li><li class="astro-rmhv4bp6"><a href="/open-api/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Open API 3.0</span></a></li><li class="astro-rmhv4bp6"><a href="/functional-specifications/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Functional specifications</span></a></li><li class="astro-rmhv4bp6"><a href="/change-log/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">API change log</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Setup &amp; operate</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/customer-resources/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Setup</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/pryv.io-setup/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io platform setup guide</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/administrators/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">First boot and administrators</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/admin-roles/" aria-current="page" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Roles, scopes and local policy</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/admin-audit/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Administration audit trail</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/platform-configuration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Platform configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/oauth-app-review/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">OAuth control levels and app review</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/dns-config/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io DNS zone configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/ssl-certificate/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io SSL Certificate</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/emails-setup/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Open Pryv.io email configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/mfa/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io Multi-Factor Authentication configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/auth-oauth2/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io OAuth2 app authorization</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/adapter-routes/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Adapter routes</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/auth-sso/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Third-party sign-in (SSO)</span><span class="sl-badge caution small  astro-rmhv4bp6 astro-f4zorn72">Beta</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/external-ids/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">External ids: one account per record id</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/account-auto-deletion/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Account auto-deletion</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/aliases-and-username-changes/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io aliases and username changes</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/system-streams/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io system streams</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/audit-setup/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io audit configuration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/observability/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Observability</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/rate-limiting/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Rate limiting and DoS protection</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/healthchecks/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io Healthchecks</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/platform-validation/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io platform validation guide</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/backup/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io Backup</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/subject-account-backup/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Subject Account Backup (DSAR / Portability)</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/infrastructure-procurement/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io infrastructure procurement</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/single-node-to-cluster/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io — single-core to multi-core upgrade</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/core-migration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io core migration</span></a></li><li class="astro-rmhv4bp6"><a href="/customer-resources/register-migration/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io register migration (v1 only)</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">FAQ</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/faq-api/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">FAQ - API</span></a></li><li class="astro-rmhv4bp6"><a href="/faq-infra/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">FAQ - infrastructure</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Ecosystem</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/external-resources/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Apps &amp; libs</span></a></li><li class="astro-rmhv4bp6"><a href="/libraries/lib-js/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">lib-js: the JavaScript client</span></a></li><li class="astro-rmhv4bp6"><a href="/apps/app-web-user-account/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">app-web-user-account</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">For agents</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/agents/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">For AI agents and automation</span></a></li><li class="astro-rmhv4bp6"><a href="/llms.txt" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">llms.txt</span></a></li><li class="astro-rmhv4bp6"><a href="/llms-full.txt" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">llms-full.txt</span></a></li><li class="astro-rmhv4bp6"><a href="https://pryv.github.io/compliance-matrix/llms.txt" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Compliance matrix llms.txt</span></a></li></ul></details></li><li class="astro-rmhv4bp6"><details open class="astro-rmhv4bp6"><summary class="astro-rmhv4bp6"><span class="group-label astro-rmhv4bp6"><span class="large astro-rmhv4bp6">Project</span></span><svg aria-hidden="true" class="caret astro-rmhv4bp6 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul class="astro-rmhv4bp6"><li class="astro-rmhv4bp6"><a href="/roadmap/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Pryv.io roadmap</span></a></li><li class="astro-rmhv4bp6"><a href="/tests/" class="astro-rmhv4bp6"><span class="astro-rmhv4bp6">Test results</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex astro-p4azlveh"><div class="social-icons astro-p4azlveh"><a class="api-version astro-o2gh7vpa" href="/reference/" title="API reference">API version: 2.0.0-pre</a><a href="https://github.com/pryv" rel="me" class="sl-flex astro-n2mnl6yq"><span class="sr-only astro-n2mnl6yq">GitHub</span><svg aria-hidden="true" class="astro-n2mnl6yq astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select><label style="--sl-select-width: 6.25em" class="astro-2z5xp7gb"><span class="sr-only astro-2z5xp7gb">Select theme</span><svg aria-hidden="true" class="icon label-icon astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg><select autocomplete="off" class="astro-2z5xp7gb"><option value="dark" class="astro-2z5xp7gb">Dark</option><option value="light" class="astro-2z5xp7gb">Light</option><option value="auto" selected class="astro-2z5xp7gb">Auto</option></select><svg aria-hidden="true" class="icon caret astro-2z5xp7gb astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;"><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>
+	StarlightThemeProvider.updatePickers();
+</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame astro-yntsjkba"><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex astro-lrzkfocr"><aside class="right-sidebar-container print:hidden astro-lrzkfocr"><div class="right-sidebar astro-lrzkfocr"><div class="lg:sl-hidden astro-qok35upx"><mobile-starlight-toc data-min-h="2" data-max-h="3" class="astro-66cqc7ze"><nav aria-labelledby="starlight__on-this-page--mobile" class="astro-66cqc7ze"><details id="starlight__mobile-toc" class="astro-66cqc7ze"><summary id="starlight__on-this-page--mobile" class="sl-flex astro-66cqc7ze"><span class="toggle sl-flex astro-66cqc7ze">On this page<svg aria-hidden="true" class="caret astro-66cqc7ze astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;"><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current astro-66cqc7ze"></span></summary><div class="dropdown astro-66cqc7ze"><ul class="isMobile astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#permissions" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Permissions</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#roles" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Roles</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#scopes" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Scopes</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#local-policy" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Local policy</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#managing-roles" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Managing roles</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block astro-qok35upx"><div class="sl-container astro-qok35upx"><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul class="astro-jugkfwgx" style="--depth: 0;"><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#_top" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Overview</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#permissions" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Permissions</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#roles" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Roles</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#scopes" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Scopes</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#local-policy" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Local policy</span></a></li><li style="--depth: 0;" class="astro-jugkfwgx"><a href="#managing-roles" style="--depth: 0;" class="astro-jugkfwgx"><span style="--depth: 0;" class="astro-jugkfwgx">Managing roles</span></a></li></ul></nav></starlight-toc><script type="module" src="/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane astro-lrzkfocr"><main data-pagefind-body class="astro-g5ptsecz" lang="en" dir="ltr"><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><h1 id="_top" class="astro-bebwqqxs">Roles, scopes and local policy</h1></div></div><div class="content-panel astro-a7po4psb"><div class="sl-container astro-a7po4psb"><div class="sl-markdown-content"><p>An administrator’s power is a set of <strong>grants</strong> stored in the platform store under the account id: each grant is a <strong>role</strong> (a fixed bundle of permissions) at a <strong>scope</strong> (where it counts), optionally with an expiry. Each core computes, on every request, what the grants give on that core, under that core’s own <strong>local policy</strong>. Every route checks one permission; the <a href="/reference-admin/">Admin API reference</a> names it for each route.</p>
+<p>How administrators sign in and how the first one gets a role: <a href="/customer-resources/administrators/">First boot and administrators</a>.</p>
+<p>From open-pryv.io 2.0.0-rc.91 there is one role, <code dir="auto">owner</code>, at scope <code dir="auto">platform</code>. The other five roles, the narrower scopes, the local policy and role management over HTTP come with 2.0.0-rc.92. With an unchanged configuration, an existing <code dir="auto">owner</code> at <code dir="auto">platform</code> keeps every permission on every core.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="permissions">Permissions</h2><a class="sl-anchor-link" href="#permissions"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Permissions”</span></a></div>
+<p>A permission is named <code dir="auto">&lt;capability&gt;:&lt;action&gt;</code>. The list is a public contract: a name is added, never renamed nor reused with another meaning.</p>
+<table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>What it allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">setup:read</code></td>
+<td>read the setup checks</td>
+</tr>
+<tr>
+<td><code dir="auto">setup:write</code></td>
+<td>replace the setup code, finish setup</td>
+</tr>
+<tr>
+<td><code dir="auto">roles:read</code></td>
+<td>list the role rows, read one account’s grants, find an account id by username</td>
+</tr>
+<tr>
+<td><code dir="auto">roles:grant</code></td>
+<td>grant and revoke roles (step-up)</td>
+</tr>
+<tr>
+<td><code dir="auto">claimCodes:mint</code></td>
+<td>mint claim codes (step-up)</td>
+</tr>
+<tr>
+<td><code dir="auto">users:read</code></td>
+<td>list the accounts, read an account’s usage, resolve an access id</td>
+</tr>
+<tr>
+<td><code dir="auto">users:write</code></td>
+<td>create an account, reserve or update an account’s platform fields</td>
+</tr>
+<tr>
+<td><code dir="auto">users:delete</code></td>
+<td>delete an account’s platform fields (step-up)</td>
+</tr>
+<tr>
+<td><code dir="auto">users:resetMfa</code></td>
+<td>turn off an account’s second factor</td>
+</tr>
+<tr>
+<td><code dir="auto">invitations:read</code>, <code dir="auto">invitations:write</code></td>
+<td>list, create and delete <a href="/reference-admin/#invitation-tokens">invitation tokens</a> (from 2.0.0-rc.93)</td>
+</tr>
+<tr>
+<td><code dir="auto">cores:read</code></td>
+<td>list the cores</td>
+</tr>
+<tr>
+<td><code dir="auto">config:read</code>, <code dir="auto">config:write</code></td>
+<td>read and write the <a href="/customer-resources/platform-configuration/">platform configuration</a> held in the platform store</td>
+</tr>
+<tr>
+<td><code dir="auto">configEffective:read</code></td>
+<td>read a core’s <a href="/reference-system/#get-the-effective-configuration">effective configuration</a></td>
+</tr>
+<tr>
+<td><code dir="auto">certs:read</code>, <code dir="auto">certs:write</code></td>
+<td>list certificates, force a renewal</td>
+</tr>
+<tr>
+<td><code dir="auto">dns:read</code>, <code dir="auto">dns:write</code></td>
+<td>list and change the runtime <a href="/reference-admin/#dns-records">DNS records</a> (from 2.0.0-rc.93)</td>
+</tr>
+<tr>
+<td><code dir="auto">mail:read</code>, <code dir="auto">mail:write</code></td>
+<td>read and change mail templates, send a test mail</td>
+</tr>
+<tr>
+<td><code dir="auto">observability:read</code></td>
+<td>read the event-types and audit status, and from 2.0.0-rc.93 the <a href="/reference-admin/#observability-settings">observability settings</a></td>
+</tr>
+<tr>
+<td><code dir="auto">observability:write</code></td>
+<td>change the observability settings (from 2.0.0-rc.93)</td>
+</tr>
+<tr>
+<td><code dir="auto">migrations:read</code></td>
+<td>read the storage migrations status</td>
+</tr>
+<tr>
+<td><code dir="auto">integrity:read</code></td>
+<td>run the platform integrity check</td>
+</tr>
+<tr>
+<td><code dir="auto">audit:read</code></td>
+<td>read the <a href="/customer-resources/admin-audit/">administration audit trail</a></td>
+</tr>
+<tr>
+<td><code dir="auto">erasures:read</code></td>
+<td>read the <a href="/reference-system/#erasures">erasure ledger</a></td>
+</tr>
+<tr>
+<td><code dir="auto">extId:read</code>, <code dir="auto">extId:write</code>, <code dir="auto">extId:release</code></td>
+<td>read and change <a href="/customer-resources/external-ids/">external-id</a> namespaces, release an id</td>
+</tr>
+<tr>
+<td><code dir="auto">autoDeletion:clear</code></td>
+<td><a href="/reference-system/#stop-a-pending-deletion">stop a pending deletion</a></td>
+</tr>
+<tr>
+<td><code dir="auto">delegation:write</code></td>
+<td>the calls between cores of account delegation (admin key only)</td>
+</tr>
+<tr>
+<td><code dir="auto">oauthClients:read</code>, <code dir="auto">oauthClients:review</code></td>
+<td>read OAuth clients, review them (<a href="/customer-resources/oauth-app-review/">OAuth app review</a>)</td>
+</tr>
+<tr>
+<td><code dir="auto">oauthClients:write</code></td>
+<td>from 2.0.0-rc.93, with <code dir="auto">config:write</code>: write the OAuth registration policy keys of the <a href="/customer-resources/platform-configuration/#keys-the-platform-store-holds">platform configuration</a> (from a grant at scope <code dir="auto">platform</code> only)</td>
+</tr>
+<tr>
+<td><code dir="auto">publishers:read</code>, <code dir="auto">publishers:review</code></td>
+<td>read and decide about app publishers</td>
+</tr>
+</tbody>
+</table>
+<p>Also defined, for administration surfaces that no route serves with a session yet: <code dir="auto">cores:write</code>, <code dir="auto">bootstrap:issue</code>. (<code dir="auto">invitations:*</code>, <code dir="auto">dns:*</code> and <code dir="auto">observability:write</code> had no route before 2.0.0-rc.93.)</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="roles">Roles</h2><a class="sl-anchor-link" href="#roles"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Roles”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Permissions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">owner</code></td>
+<td>every permission</td>
+</tr>
+<tr>
+<td><code dir="auto">operator</code></td>
+<td><code dir="auto">setup:read</code>, <code dir="auto">roles:read</code>, <code dir="auto">users:read</code>, <code dir="auto">invitations:read</code>, <code dir="auto">cores:read</code>, <code dir="auto">cores:write</code>, <code dir="auto">config:read</code>, <code dir="auto">config:write</code>, <code dir="auto">configEffective:read</code>, <code dir="auto">certs:read</code>, <code dir="auto">certs:write</code>, <code dir="auto">dns:read</code>, <code dir="auto">dns:write</code>, <code dir="auto">mail:read</code>, <code dir="auto">mail:write</code>, <code dir="auto">observability:read</code>, <code dir="auto">observability:write</code>, <code dir="auto">migrations:read</code>, <code dir="auto">integrity:read</code>, <code dir="auto">extId:read</code>, <code dir="auto">extId:write</code>, <code dir="auto">oauthClients:read</code>, <code dir="auto">publishers:read</code></td>
+</tr>
+<tr>
+<td><code dir="auto">support</code></td>
+<td><code dir="auto">users:read</code>, <code dir="auto">users:write</code>, <code dir="auto">users:delete</code>, <code dir="auto">users:resetMfa</code>, <code dir="auto">invitations:read</code>, <code dir="auto">invitations:write</code>, <code dir="auto">extId:read</code>, <code dir="auto">extId:release</code>, <code dir="auto">autoDeletion:clear</code></td>
+</tr>
+<tr>
+<td><code dir="auto">auditor</code></td>
+<td><code dir="auto">setup:read</code>, <code dir="auto">roles:read</code>, <code dir="auto">users:read</code>, <code dir="auto">invitations:read</code>, <code dir="auto">cores:read</code>, <code dir="auto">config:read</code>, <code dir="auto">configEffective:read</code>, <code dir="auto">certs:read</code>, <code dir="auto">dns:read</code>, <code dir="auto">mail:read</code>, <code dir="auto">observability:read</code>, <code dir="auto">migrations:read</code>, <code dir="auto">integrity:read</code>, <code dir="auto">audit:read</code>, <code dir="auto">erasures:read</code>, <code dir="auto">extId:read</code>, <code dir="auto">oauthClients:read</code>, <code dir="auto">publishers:read</code></td>
+</tr>
+<tr>
+<td><code dir="auto">app-reviewer</code></td>
+<td><code dir="auto">oauthClients:read</code>, <code dir="auto">oauthClients:write</code>, <code dir="auto">oauthClients:review</code>, <code dir="auto">publishers:read</code>, <code dir="auto">publishers:review</code></td>
+</tr>
+<tr>
+<td><code dir="auto">viewer</code></td>
+<td><code dir="auto">cores:read</code>, <code dir="auto">config:read</code>, <code dir="auto">configEffective:read</code>, <code dir="auto">certs:read</code>, <code dir="auto">dns:read</code>, <code dir="auto">mail:read</code>, <code dir="auto">observability:read</code>, <code dir="auto">migrations:read</code>, <code dir="auto">integrity:read</code>, <code dir="auto">oauthClients:read</code>, <code dir="auto">publishers:read</code></td>
+</tr>
+</tbody>
+</table>
+<p>Only <code dir="auto">owner</code> holds <code dir="auto">roles:grant</code>, <code dir="auto">claimCodes:mint</code>, <code dir="auto">setup:write</code>, <code dir="auto">delegation:write</code> and <code dir="auto">bootstrap:issue</code>. An unknown role in a role row gives nothing.</p>
+<p><strong>Step-up.</strong> <code dir="auto">roles:grant</code>, <code dir="auto">claimCodes:mint</code> and <code dir="auto">users:delete</code> need a second factor younger than <code dir="auto">admin.session.stepUpMinutes</code>, whatever the role (see <a href="/customer-resources/administrators/#administrator-sessions">step-up</a>).</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="scopes">Scopes</h2><a class="sl-anchor-link" href="#scopes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Scopes”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Counts on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">platform</code></td>
+<td>every core</td>
+</tr>
+<tr>
+<td><code dir="auto">region:&lt;id&gt;</code></td>
+<td>the cores whose hosting is in that region of the <code dir="auto">hostings</code> hierarchy</td>
+</tr>
+<tr>
+<td><code dir="auto">zone:&lt;id&gt;</code></td>
+<td>the cores whose hosting is in that zone</td>
+</tr>
+<tr>
+<td><code dir="auto">hosting:&lt;id&gt;</code></td>
+<td>the cores of that hosting (<code dir="auto">core.hosting</code>, <code dir="auto">default</code> when unset)</td>
+</tr>
+<tr>
+<td><code dir="auto">core:&lt;id&gt;</code></td>
+<td>that core (<code dir="auto">core.id</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>An id is 1 to 128 of <code dir="auto">A-Z a-z 0-9 . _ -</code>. A core’s place is read from its <code dir="auto">core.id</code>, its <code dir="auto">core.hosting</code> and the <code dir="auto">hostings</code> hierarchy (regions, then zones, then hostings). An id that the hierarchy or the core list does not know never matches: such a grant is an <strong>orphan</strong> and gives nothing (the role list and <code dir="auto">bin/admin.js roles list</code> show it with <code dir="auto">scopeState: orphan</code>). Without a <code dir="auto">hostings</code> hierarchy only <code dir="auto">platform</code>, <code dir="auto">hosting:default</code> and <code dir="auto">core:&lt;id&gt;</code> can match.</p>
+<p>Boot and <code dir="auto">bin/check-config.js</code> refuse a <code dir="auto">hostings</code> hierarchy in which a zone key appears in two regions or a hosting key in two zones: a <code dir="auto">zone:</code> or <code dir="auto">hosting:</code> scope would be ambiguous. Rename the duplicate before upgrading.</p>
+<p>What a grant gives on a core:</p>
+<ol>
+<li><strong>Platform-wide writes</strong> (<code dir="auto">roles:grant</code>, <code dir="auto">claimCodes:mint</code>, <code dir="auto">setup:write</code>, <code dir="auto">config:write</code>, <code dir="auto">dns:write</code>, <code dir="auto">mail:write</code>, <code dir="auto">observability:write</code>, <code dir="auto">invitations:write</code> (from 2.0.0-rc.93: a token registers on any core), <code dir="auto">extId:write</code>, <code dir="auto">cores:write</code>, <code dir="auto">bootstrap:issue</code>, <code dir="auto">delegation:write</code>) come only from grants at scope <code dir="auto">platform</code>. So only a platform owner manages roles and mints claim codes, and a <code dir="auto">support</code> grant scoped to a region, zone, hosting or core (or a local grant) no longer creates invitation tokens.</li>
+<li><strong>OAuth client and publisher permissions</strong> (<code dir="auto">oauthClients:*</code>, <code dir="auto">publishers:*</code>) come only from grants at scope <code dir="auto">platform</code> or <code dir="auto">region:&lt;r&gt;</code>. A region grant reaches only the clients and publishers whose <code dir="auto">regions</code> are all <code dir="auto">r</code> (see <a href="/customer-resources/oauth-app-review/#review-over-http">OAuth app review</a>).</li>
+<li><strong>Every other permission</strong> comes from a grant whose scope covers the core serving the call.</li>
+</ol>
+<p>A grant at <code dir="auto">core:core-2</code> with role <code dir="auto">support</code> therefore lets its holder reset second factors and read accounts on <code dir="auto">core-2</code> only, and gives nothing on the other cores. A session still opens on any core for an account that holds an active grant: the session answer lists the permissions of its roles not held on this core under <code dir="auto">denied</code>, with <code dir="auto">reason: scope</code>.</p>
+<p>Because a grant may give a permission on this core only, the account routes keep to this core for a session: <code dir="auto">PUT /system/users</code> answers 404 for a username with no account on this core, <code dir="auto">POST /system/users/validate</code> refuses a <code dir="auto">core</code> other than this one before anything is reserved, and <code dir="auto">GET /system/accesses/{accessId}</code> on a multi-core platform answers 404 for an access of another core’s account. The admin key keeps the platform-wide behaviour.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="local-policy">Local policy</h2><a class="sl-anchor-link" href="#local-policy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Local policy”</span></a></div>
+<p><code dir="auto">admin.localPolicy</code> is set in a core’s own configuration file, never in the platform store: any core can write a role row, only this core’s file protects it. Cores holding different policies is expected (for example a core under a stricter regulation).</p>
+<div class="expressive-code"><link rel="stylesheet" href="/_astro/ec.w36nc.css"><script type="module" src="/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="yaml"><code><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#111111">admin</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span style="--0:#7FDBCA;--1:#111111">localPolicy</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">acceptReplicatedGrants</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">requireLocalScope</span><span style="--0:#D6DEEB;--1:#403F53">: [</span><span style="--0:#ECC48D;--1:#3B61B0">users:read</span><span style="--0:#D6DEEB;--1:#403F53">, </span><span style="--0:#ECC48D;--1:#3B61B0">users:delete</span><span style="--0:#D6DEEB;--1:#403F53">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#7FDBCA;--1:#111111">localGrants</span><span style="--0:#D6DEEB;--1:#403F53">:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">      </span></span><span style="--0:#D6DEEB;--1:#403F53">- </span><span style="--0:#7FDBCA;--1:#111111">userId</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">cj5d2kxvv0001example</span></div></div><div class="ec-line"><div class="code"><span class="indent">        </span><span style="--0:#7FDBCA;--1:#111111">role</span><span style="--0:#D6DEEB;--1:#403F53">: </span><span style="--0:#ECC48D;--1:#3B61B0">support</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="admin:  localPolicy:    acceptReplicatedGrants: true    requireLocalScope: [users:read, users:delete]    localGrants:      - userId: cj5d2kxvv0001example        role: support"><div></div></button></div></figure></div>
+<ul>
+<li><strong><code dir="auto">acceptReplicatedGrants</code></strong> (default <code dir="auto">true</code>): <code dir="auto">false</code> means the grants of the platform store give nothing on this core; only <code dir="auto">localGrants</code> do.</li>
+<li><strong><code dir="auto">requireLocalScope</code></strong> (default <code dir="auto">[]</code>): permission names that only this core’s <code dir="auto">localGrants</code> give, whatever the scope of a replicated grant.</li>
+<li><strong><code dir="auto">localGrants</code></strong> (default <code dir="auto">[]</code>): <code dir="auto">{ userId, role }</code>, on this core only. The role’s permissions minus the platform-wide writes and minus the OAuth client and publisher permissions. A local grant counts only for an account that also holds an active grant in the platform store (its session and its revocation live there); for any other account it gives nothing.</li>
+</ul>
+<p>So on a core with <code dir="auto">acceptReplicatedGrants: false</code> no session holds the OAuth client and publisher permissions: review apps on a core that accepts replicated grants. A permission refused by the policy is listed in the session’s <code dir="auto">denied</code> with <code dir="auto">reason: local-policy</code>. The session read and the portal context give this core’s policy when it is not the default, with the roles it grants the caller locally (never other accounts’ grants).</p>
+<p>The policy binds administrator sessions, never the admin key nor a setup session (the admin key’s reach is <a href="/customer-resources/administrators/#the-admin-key-authadminaccesskeyscope"><code dir="auto">auth.adminAccessKeyScope</code></a>). The core logs the effective policy at boot, without account ids. Boot and <code dir="auto">bin/check-config.js</code> refuse an invalid one (unknown keys, an unknown permission name, a malformed account id or role) and warn about a <code dir="auto">requireLocalScope</code> entry that no local grant can give.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="managing-roles">Managing roles</h2><a class="sl-anchor-link" href="#managing-roles"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Managing roles”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Act</th>
+<th>HTTP</th>
+<th>Shell</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>list every role row</td>
+<td><a href="/reference-admin/#list-roles"><code dir="auto">GET /system/admin/roles</code></a></td>
+<td><code dir="auto">node bin/admin.js roles list</code></td>
+</tr>
+<tr>
+<td>one account’s grants</td>
+<td><a href="/reference-admin/#get-an-accounts-roles"><code dir="auto">GET /system/admin/roles/{userId}</code></a></td>
+<td></td>
+</tr>
+<tr>
+<td>account id from a username</td>
+<td><a href="/reference-admin/#get-an-accounts-roles-by-username"><code dir="auto">GET /system/admin/roles/by-username/{username}</code></a>, on the account’s home core</td>
+<td></td>
+</tr>
+<tr>
+<td>grant a role at a scope</td>
+<td><a href="/reference-admin/#grant-a-role"><code dir="auto">PUT /system/admin/roles/{userId}</code></a> <code dir="auto">{ role, scope, expiresAt? }</code></td>
+<td><code dir="auto">node bin/admin.js roles grant &lt;userId|username&gt; --role &lt;r&gt; --scope &lt;s&gt; [--expires 30d]</code></td>
+</tr>
+<tr>
+<td>revoke</td>
+<td><a href="/reference-admin/#revoke-roles"><code dir="auto">DELETE /system/admin/roles/{userId}?role=&amp;scope=</code></a></td>
+<td><code dir="auto">node bin/admin.js roles revoke &lt;userId|username&gt; [--role &lt;r&gt;] [--scope &lt;s&gt;]</code></td>
+</tr>
+<tr>
+<td>give a role to someone not known yet</td>
+<td><a href="/customer-resources/administrators/#claim-codes">claim code</a> at that role and scope</td>
+<td><code dir="auto">node bin/admin.js claim-code --role &lt;r&gt; --scope &lt;s&gt;</code></td>
+</tr>
+<tr>
+<td>stop an account’s sessions</td>
+<td></td>
+<td><code dir="auto">node bin/admin.js sessions revoke &lt;userId|username&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Role rows never hold a username: a grant names the account id, which <code dir="auto">GET /system/admin/roles/by-username/{username}</code> gives on the account’s home core (elsewhere it answers 400 with the home core’s URL). Granting a role that the account already holds at the same scope replaces that grant (to change its expiry, for example). <code dir="auto">expiresAt</code> is in milliseconds since the epoch, in the future. A revocation without <code dir="auto">role</code> removes every grant of the account; with <code dir="auto">role</code> (and optionally <code dir="auto">scope</code>) only those. Revoking a grant takes effect at the next request, on every core.</p>
+<p>Granting and revoking need <code dir="auto">roles:grant</code> with a recent second factor, or the admin key (granting is refused to the admin key under <code dir="auto">break-glass</code>; revoking and listing are break-glass routes). The last lasting owner grant is protected: see <a href="/customer-resources/administrators/#claim-codes">claim codes</a>.</p>
+<p>Every grant, revocation and claim is recorded in the <a href="/customer-resources/admin-audit/">platform trail</a> of the core that served it, in the acting administrator’s own trail and, when that account is on this core, in the grantee’s trail (<code dir="auto">admin.role.granted</code>, <code dir="auto">admin.role.revoked</code>).</p>
+</div><footer class="sl-flex astro-ddtxxk7k"><div class="meta sl-flex astro-ddtxxk7k"></div><div class="pagination-links print:hidden astro-b5raizh3" dir="ltr"><a href="/customer-resources/administrators/" rel="prev" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span class="astro-b5raizh3">Previous<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">First boot and administrators</span></span></a><a href="/customer-resources/admin-audit/" rel="next" class="astro-b5raizh3"><svg aria-hidden="true" class="astro-b5raizh3 astro-hkc32dio" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;"><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span class="astro-b5raizh3">Next<br class="astro-b5raizh3"><span class="link-title astro-b5raizh3">Administration audit trail</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

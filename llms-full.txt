@@ -269,6 +269,11 @@ Parameters: id
 For the app authorization process. Checks if the app requesting authorization already has access with the same permissions (and on the same device, if applicable), and returns details of the requested permissions' streams (for display) if n
 Parameters: requestingAppId, deviceName, requestedPermissions
 
+### Current validation of granted OAuth apps
+`POST /oauth2/clients/validation`
+From open-pryv.io 2.0.0-rc.92. For an account app's list of connected apps: for each OAuth app the account granted, the badge the consent screen would show now (see [OAuth control levels](/customer-resources/oauth-app-review/#validation-lev
+Parameters: username, clientIds, userToken
+
 ## Access Info
 `GET /access-info`
 Retrieves information about the access in use.
@@ -430,7 +435,17 @@ Returns the account's auto-deletion schedule: the policy in effect and where it 
 ### Set auto-deletion
 `PUT /account/auto-deletion`
 Sets when the account is deleted. Requires a personal access token of the account's own sign-in: a delegate's token is refused, even with the password. Answers the schedule under the new setting, as [get auto-deletion](#methods-account-acco
-Parameters: mode, date, inactivityDays, action, acknowledgeNoReminders, password
+Parameters: mode, date, inactivityDays, action, transfer, acknowledgeNoReminders, password
+
+### Claim a transferred account
+`POST /account/auto-deletion/transfer-claim`
+Claims an account its holder set to be transferred, with the token of the claim link mailed to the beneficiary (no access token: the link is the credential). Called on the core of the account being transferred (the username in the link), wi
+Parameters: appId, token, claimant
+
+### Decline a transfer
+`POST /account/auto-deletion/transfer-decline`
+Declines a transfer, with the token of the decline link mailed to the beneficiary (no access token: the link is the credential). Not available inside a batch call; same trusted app verification as [claim](#methods-account-account-transferCl
+Parameters: appId, token
 
 ### Request password reset
 `POST /account/request-password-reset`
@@ -566,7 +581,8 @@ Methods for platform administration. These calls are limited to accredited perso
 
 ### Get users
 `GET /system/admin/users`
-Get the list of all users registered on the platform.
+Get the list of all users registered on the platform. An administrator session needs `users:read`. From 2.0.0-rc.92 the list can be read in pages, and the call is recorded in the core's [platform trail](/customer-resources/admin-audit/) (a 
+Parameters: limit, skip, search
 
 ### Get core servers
 `GET /admin/servers`
@@ -583,7 +599,7 @@ Rename a core server, thus reassigning the users from srcServer to dstServer.
 Parameters: srcServerName, dstServerName
 
 ### External ids
-Namespaces of [external ids](/customer-resources/external-ids/) and the release of an id claimed by the wrong account. Served by every core under `/system/admin/` (not by the register server), with the admin key. The guide explains the mode
+Namespaces of [external ids](/customer-resources/external-ids/) and the release of an id claimed by the wrong account. Served by every core under `/system/admin/` (not by the register server), with the admin key or an administrator session 
 
 #### List external-id namespaces
 `GET /system/admin/ext-id-ns`
@@ -610,11 +626,11 @@ Removes the link between an id and the account that holds it, so the right accou
 Parameters: namespace, blindedValue, reason
 
 ### Account auto-deletion
-Support actions on an account's [auto-deletion](/customer-resources/account-auto-deletion/) schedule (from open-pryv.io 2.0.0-rc.90). Served under `/system/admin/` with the admin key, by the core that hosts the account.
+Support actions on an account's [auto-deletion](/customer-resources/account-auto-deletion/) schedule (from open-pryv.io 2.0.0-rc.90). Served under `/system/admin/` with the admin key or an administrator session holding `autoDeletion:clear`,
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
 Parameters: username, reason, removeSetting
 
 ### Erasures
@@ -681,7 +697,7 @@ Parameters: email, code
 
 ### Get username from email
 `GET /{email}/username`
-Get the username of a Pryv.io account according to the given email. This API method can be disabled in the [platform configuration](https://pryv.github.io/reference-admin/#platform-settings). On multi-node platforms that store identifiers p
+Get the username of a Pryv.io account according to the given email. No setting turns it off: the lookups of an address are counted per client address, with the other public email lookups (`check_email`, `uid`, `/reg/cores?email=`, the regis
 Parameters: email
 
 ### Get core
@@ -740,112 +756,351 @@ Parameters: subdomain
 
 # Admin API
 
-# Basics
-This document describes Pryv.io's **administration** API, allowing to configure the platform parameters and manage platform users.
+# Admin API
+The admin API is the operator-facing surface of a Pryv.io core: a set of `/system/*` HTTP routes served by every core, complemented by the `bin/*.js` operator tools (see [Operator CLIs](#operator-clis)). There is no separate administration 
 
-## Administration service
-The administration service has its own API and authentication mechanism.
+# Authentication
+A `/system` request carries one of these credentials in the `Authorization` header: - **The admin key**, verbatim (the `auth.adminAccessKey` value, not a `Bearer` token). It holds every permission. With `auth.adminAccessKeyScope: break-glas
 
-## Authorization
-All requests for retrieving and manipulating admin data must carry a valid JSON web token that is obtained at login. It must be assigned to the `authorization` header.
+## Step-up
+Granting or revoking roles (`roles:grant`), minting claim codes (`claimCodes:mint`), deleting an account's platform fields (`users:delete`) and writing the platform configuration keys marked so need, from an administrator session, a second 
 
-# API methods
-The methods are called via HTTPS on the administration server: `https://lead.{domain}`.
+# Setup
+From open-pryv.io 2.0.0-rc.91. The first boot of a fresh platform: the setup code, the setup session, the first administrator. See [First boot and administrators](/customer-resources/administrators/#setup-state). The built-in setup page `GE
 
-## Authentication
-Methods for authenticating admin users.
+## Get the setup state
+`GET /system/setup/status`
+Whether the platform waits for its first administrator. No credential. It does not say when setup was done. Not audited.
 
-### Login user
-`POST /auth/login`
-Authenticates the user against the provided credentials.
-Parameters: username, password
+## Get the setup checks
+`GET /system/setup/checks`
+The checks the setup page shows: configuration, public address, DNS delegation, certificates and how they are issued, migrations, second factor, registration, portal, admin key scope. Not audited. **Credential:** the admin key (also under `
 
-### Logout user
-`POST /auth/logout`
-Terminates a session by invalidating its JSON web token (the user will have to login again). Simply provide the JSON web token in own of the [the supported ways](/reference-admin/#authorization), no request body is required.
+## Open a setup session
+`POST /system/setup/session`
+Redeems the setup code for a setup session (2 hours). No credential. Limited to 10 tries per 15 minutes per core; the code stays valid past that. Only answered while setup is pending.
+Parameters: code
 
-## Admin users
-Methods for managing admin users.
+## Make the first administrator
+`POST /system/setup/first-admin`
+Gives role `owner` at scope `platform` to an account of this core, proved by its personal token. When administrators need a second factor, the sign-in behind the token must have passed it. **Credential:** a setup session only.
+Parameters: username, personalToken
 
-### Retrieve admin users information
-`GET /users`
-Retrieves the admin users information.
+## Finish setup
+`POST /system/setup/finish`
+Marks the platform ready: registration opens, the setup code and the setup session stop working, and the setup code file is deleted. With the setup session, a first administrator must exist; with the admin key, setup finishes without one (a
 
-### Retrieve admin user information
-`GET /users/{username}`
-Retrieves the admin user's information.
+## Replace the setup code
+`POST /system/admin/setup/code`
+Mints a new setup code, answered once; the previous one stops working. `node bin/admin.js setup-code --new` does the same from a core's shell. Answered with `Cache-Control: no-store`. **Credential:** the admin key (also under `break-glass`)
+
+# Administrator sessions
+From open-pryv.io 2.0.0-rc.91. See [Administrator sessions](/customer-resources/administrators/#administrator-sessions). A session lasts `admin.session.ttlMinutes` (60); only its SHA-256 is stored, in the platform store, so every core accep
+
+## Open an administrator session
+`POST /system/admin/session`
+Opens a session for an account that holds an active grant (any role, any scope, even one that gives nothing on this core). With `services.mfa` on and `admin.session.requireMfa: true` (the default), the sign-in behind the token must have pas
 Parameters: username
 
-### Create an admin user
-`POST /users`
-Creates an admin user.
-Parameters: username, password, permissions
+## Read the administrator session
+`GET /system/admin/session`
+What the session holds on the core that answers. Not audited. **Credential:** an administrator session.
 
-### Update an admin user's permissions
-`PUT /users/{username}/permissions`
-Updates an admin user's permissions.
-Parameters: permissions
+## End the administrator session
+`DELETE /system/admin/session`
+**Credential:** an administrator session.
 
-### Reset an admin user's password
-`POST /users/{username}/reset-password`
-Resets an admin user's password.
+## Renew the administrator session
+`POST /system/admin/session/renew`
+Extends the session by `admin.session.ttlMinutes`, proved by a personal token of the session's own account. Sent to the session's home core. **Credential:** an administrator session, and the personal token in the body.
+Parameters: personalToken
+
+## Confirm a second factor
+`POST /system/admin/session/step-up`
+Records a recent second factor on the session, for the acts that need [step-up](#step-up): sign in again (with the second factor), then send that new personal token. Sent to the session's home core. A core accepts a second factor stamped up
+Parameters: personalToken
+
+# Roles and claim codes
+Roles `owner`, `operator`, `support`, `auditor`, `app-reviewer` and `viewer` at a scope `platform`, `region:<id>`, `zone:<id>`, `hosting:<id>` or `core:<id>` (an id is 1 to 128 of `A-Z a-z 0-9 . _ -`). See [Roles, scopes and local policy](/
+
+## Mint a claim code
+`POST /system/admin/claim-codes`
+A one-time code that gives a role at a scope to the account that redeems it with [Claim a role](#claim-a-role). Answered once (only its SHA-256 is stored), with `Cache-Control: no-store`. Not with the setup session: a code outlives it. **Cr
+Parameters: role, scope, ttlMinutes
+
+## Claim a role
+`POST /system/admin/roles/claim`
+Redeems a claim code for the signed-in account: the code is consumed (of two concurrent claims exactly one wins) and its grant written, `via: claim-code`. The same second-factor rule as for [opening a session](#open-an-administrator-session
+Parameters: username, code
+
+## List roles
+`GET /system/admin/roles`
+Every role row of the platform. Not audited. **Credential:** the admin key (also under `break-glass`), or an [administrator session](#authentication) holding `roles:read`.
+
+## Get an account's roles
+`GET /system/admin/roles/{userId}`
+From open-pryv.io 2.0.0-rc.92. One account's grants. Not audited. **Credential:** the admin key (also under `break-glass`), or an [administrator session](#authentication) holding `roles:read`.
+Parameters: userId
+
+## Get an account's roles by username
+`GET /system/admin/roles/by-username/{username}`
+From open-pryv.io 2.0.0-rc.92. The same answer, by username: how a username becomes the account id a grant needs. Answered by the account's home core only. Not audited. **Credential:** the admin key (scope `full` only), or an [administrator
 Parameters: username
 
-### Delete admin user
+## Grant a role
+`PUT /system/admin/roles/{userId}`
+From open-pryv.io 2.0.0-rc.92. Grants a role at a scope to an account, or replaces the account's grant of that role and scope (to change its expiry, for example). Recorded as `via: grant` (`admin-key` with the key). Replacing the last lasti
+Parameters: userId, role, scope, expiresAt
+
+## Revoke roles
+`DELETE /system/admin/roles/{userId}`
+Removes all the account's grants (its row is deleted), or with `role` (and optionally `scope`) only those. Takes effect at the next request on every core. The last lasting owner grant cannot be revoked (`node bin/admin.js roles revoke --for
+Parameters: userId, role, scope
+
+# Administration audit
+From open-pryv.io 2.0.0-rc.92. Each core stores the records of the administration acts it serves in its platform trail. See [Administration audit trail](/customer-resources/admin-audit/).
+
+## Read the platform trail
+`GET /system/admin/audit`
+The records of this core's platform trail, most recent first. Each core answers for its own trail: read every core. Not itself audited. Answered with `Cache-Control: no-store`. With a `subject` or `target` filter, at most 20 000 records are
+Parameters: fromTime, toTime, methodId, subject, target, targetUsername, limit, skip
+
+# Platform configuration
+From open-pryv.io 2.0.0-rc.92. The platform-wide settings held in the platform store: a stored value replaces the files' value on every core; deleting it gives each core its local value back. See [Platform configuration](/customer-resources
+
+## List the platform configuration
+`GET /system/admin/platform-config`
+Every key the platform store may hold in this release, with its value and where it comes from. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read`.
+
+## Get a platform configuration key
+`GET /system/admin/platform-config/{key}`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read`.
+Parameters: key
+
+## Set a platform configuration key
+`PUT /system/admin/platform-config/{key}`
+Writes the value for every core. The core that served the call reads it at once, the others within `platform.configPollSeconds` (15); a key with `appliesAt: restart` is read again at each core's next start. **Credential:** the admin key (sc
+Parameters: key, value, ifRev
+
+## Delete a platform configuration key
+`DELETE /system/admin/platform-config/{key}`
+Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor. A key this core pins can be removed thr
+Parameters: key, ifRev
+
+# OAuth app review
+From open-pryv.io 2.0.0-rc.92. The review acts of `bin/oauth-client.js` and the decisions about app publishers, over HTTP. None asks for a second factor; none is break-glass. These permissions come only from grants at scope `platform` or `r
+
+## List OAuth clients
+`GET /system/admin/oauth/clients`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:read`.
+Parameters: queue, origin, status, limit, skip
+
+## Get an OAuth client
+`GET /system/admin/oauth/clients/{clientId}`
+The client as `bin/oauth-client.js show` prints it. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:read`.
+
+## Approve an OAuth client
+`POST /system/admin/oauth/clients/{clientId}/approve`
+Validates the row as the reviewer read it. On a developer's client it records the app review; on a client under review it also approves the held changes (back to `active`); on a suspended one it approves the changes made meanwhile (it stays
+Parameters: digest, reason
+
+## Withdraw an app review
+`POST /system/admin/oauth/clients/{clientId}/unvalidate`
+Withdraws a developer's client review: it is no longer App Validated. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:review`.
+Parameters: reason
+
+## Suspend an OAuth client
+`POST /system/admin/oauth/clients/{clientId}/suspend`
+Stops the client from being served (authorization, consent and refresh refused) until it is resumed. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:review`.
+Parameters: reason
+
+## Resume an OAuth client
+`POST /system/admin/oauth/clients/{clientId}/resume`
+Serves a suspended client again. Refused for a client under review or holding unapproved changes: approve it first. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `oauthClients:revi
+Parameters: reason
+
+## List publishers
+`GET /system/admin/oauth/publishers`
+The publisher rows the caller's grants cover. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `publishers:read`.
+Parameters: status, limit, skip
+
+## Get a publisher
+`GET /system/admin/oauth/publishers/{userId}`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `publishers:read`.
+
+## Decide about a publisher
+`PUT /system/admin/oauth/publishers/{userId}`
+Sets a publisher's status: `validated` makes its apps Publisher Validated, on every core, from their next consent offer or refresh. Creating a row (none stored yet) needs a grant at scope `platform`; a reviewer scoped to a region decides on
+Parameters: userId, status, displayName, regions, reason
+
+# Portal
+What the administration portal reads.
+
+## Get the portal settings
+`GET /system/portal/settings`
+From open-pryv.io 2.0.0-rc.92. What the portal shows on this platform, from `portal.*`. No credential, nothing secret. A call with an `Origin` follows the origin rule.
+
+## Get the portal context
+`GET /system/admin/portal/context`
+From open-pryv.io 2.0.0-rc.91. What the caller may do on the core that answers. Not audited; answered with `Cache-Control: no-store`. **Credential:** any administrator subject: the admin key (also under `break-glass`), an administrator sess
+
+# Cluster and cores
+
+## List cores
+`GET /system/admin/cores`
+Lists the cluster's cores with a per-core user count. **Credential:** the admin key (also under `break-glass`), or an [administrator session](#authentication) holding `cores:read`.
+
+## Acknowledge a core (bootstrap)
+`POST /system/admin/cores/ack`
+Called by a freshly bootstrapped core to acknowledge joining the cluster. Flips the core to `available: true` and returns a cluster snapshot. **Authenticated by a one-time join token in the request body**, not the admin key. Operators norma
+
+# TLS certificates
+
+## List certificates
+`GET /system/admin/certs`
+Lists TLS certificate metadata. Never returns certificate or key material. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `certs:read`.
+
+## Force certificate renewal
+`POST /system/admin/certs/force-renew`
+Triggers an operator-initiated ACME certificate rollover on the renewer core. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `certs:write`.
+Parameters: hostname
+
+# Invitation tokens
+From open-pryv.io 2.0.0-rc.93. The invitation tokens that registration may require (see `invitationTokens`), from an administrator session. Never under `break-glass`: the admin key reaches them in scope `full` only. `/reg/admin/invitations`
+
+## List invitation tokens
+`GET /system/admin/invitations`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `invitations:read`.
+
+## Create invitation tokens
+`POST /system/admin/invitations`
+New tokens, each answered once. `invitations:write` is a platform-wide write: only a grant at scope `platform` gives it (a token registers on any core). **Credential:** the admin key (scope `full` only), or an [administrator session](#authe
+Parameters: count, description
+
+## Delete an invitation token
+`DELETE /system/admin/invitations/{id}`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `invitations:write`.
+Parameters: id
+
+# Observability settings
+From open-pryv.io 2.0.0-rc.93. The telemetry settings held in the platform store, as `bin/observability.js` writes them (see [Observability](/customer-resources/observability/)). The OTLP headers (the telemetry backend's credential) are nev
+
+## Get the observability settings
+`GET /system/admin/observability`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `observability:read`.
+
+## Set the observability settings
+`PUT /system/admin/observability`
+Writes the given fields for every core (`null` removes a stored value). `observability:write` is a platform-wide write (grant at scope `platform`). A new endpoint must not receive the credential of the old one: while OTLP headers are stored
+Parameters: enabled, endpoint, flushIntervalSeconds, appName, logLevel, clearHeaders
+
+# DNS records
+From open-pryv.io 2.0.0-rc.93. The runtime DNS records the platform's embedded DNS serves, held in the platform store (see [DNS configuration](/customer-resources/dns-config/)), from an administrator session. Never under `break-glass`. `/re
+
+## List DNS records
+`GET /system/admin/dns/records`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `dns:read`.
+
+## Set a DNS record
+`POST /system/admin/dns/records`
+Adds or replaces the records of one name. Refused, before any second factor is asked for: a **new** record under a name the platform answers itself (a core id, `reg`, `access`, `mfa`, `lsc`, a hosted-site name, a static entry, the OAuth iss
+Parameters: subdomain, records
+
+## Delete a DNS record
+`DELETE /system/admin/dns/records/{subdomain}`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `dns:write`. A session needs a recent second factor for this act ([step-up](#step-up)): without one the call answers `403 forbidden` w
+Parameters: subdomain
+
+# Users
+Since an administrator session may hold its permission through a grant covering this core only, these routes keep to this core for a session (from 2.0.0-rc.92): see each one. The admin key keeps the platform-wide behaviour.
+
+## List users
+`GET /system/admin/users`
+Lists the users. Without `limit`, `skip` and `search`, every user, in the index's order. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:read`.
+Parameters: limit, skip, search
+
+## Create user
+`POST /system/create-user`
+Registers a new user. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:write`.
+Parameters: username, password, email, appId
+
+## Get user info
+`GET /system/user-info/{username}`
+Per-user usage statistics and storage. From 2.0.0-rc.92 recorded in the platform trail and in the read account's own trail (`account.readByAdmin`). **Credential:** the admin key (scope `full` only), or an [administrator session](#authentica
+Parameters: username
+
+## Deactivate a user's MFA
+`DELETE /system/users/{username}/mfa`
+Clears the user's multi-factor authentication. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:resetMfa`.
+Parameters: username
+
+## Update user platform fields
+`PUT /system/users`
+Updates a user's indexed / unique platform fields. The username cannot be changed. With an administrator session, a username with no account on this core answers 404. **Credential:** the admin key (scope `full` only), or an [administrator s
+Parameters: username, user, fieldsToDelete
+
+## Reserve a user (pre-registration)
+`POST /system/users/validate`
+Reserves a username and unique fields ahead of registration, verifying an invitation token. With an administrator session, a `core` other than this one is refused before anything is reserved. **Credential:** the admin key (scope `full` only
+Parameters: username, invitationToken, uniqueFields, core
+
+## Delete a user's platform fields
+`DELETE /system/users/{username}`
+Deletes only the platform-side unique / indexed fields for a user (NOT their stored data). **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:delete`. A session needs a recent se
+Parameters: username, onlyReg, dryRun
+
+## Delete a user (full)
 `DELETE /users/{username}`
-Delete admin account.
+Full cascading delete of a user on their home core: base storage, attachments, high-frequency series, audit, sessions, platform and index entries. Served on the user's core (not under `/system`). Accepts either the admin key or the user's o
 Parameters: username
 
-## Platform settings
-Methods for managing platform settings.
+## Resolve an access
+`GET /system/accesses/{accessId}`
+Resolves an access id to its owning user and metadata (used for breach scoping). With an administrator session on a multi-core platform, an access of another core's account answers 404. **Credential:** the admin key (scope `full` only), or 
+Parameters: accessId
 
-### Retrieve platform settings
-`GET /admin/settings`
-Retrieves the platform settings.
+# Mail templates
+Manage the in-core email templates stored in the platform database. The CLI complement is `bin/mail.js`.
 
-### Update platform settings
-`PUT /admin/settings`
-Updates the platform settings and saves them.
-Parameters: update
+## List templates
+`GET /system/admin/mail/templates`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:read`.
 
-### Apply settings changes
-`POST /admin/notify`
-Reboots desired services with latest platform settings.
-Parameters: services
+## Get a template
+`GET /system/admin/mail/templates/{type}/{lang}/{part}`
+Returns the raw Pug of one template as `text/plain`. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:read`.
 
-### Retrieve platform migrations
-`GET /admin/migrations`
-Retrieves the available platform settings migrations. To apply them use [Apply configuration migrations](#apply-configuration-migrations).
+## Upsert a template
+`PUT /system/admin/mail/templates/{type}/{lang}/{part}`
+Creates or replaces a template. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
+Parameters: pug
 
-### Apply configuration migrations
-`POST /admin/migrations/apply`
-Apply the available platform configuration migrations. This will upgrade your platform.yml file to the latest available version. Use [Retrieve platform migrations](#retrieve-platform-migrations) to see available migrations.
+## Delete a template
+`DELETE /system/admin/mail/templates/{type}/{lang}/{part}`
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
 
-## Platform users
-Methods for managing platform users.
+## Send a test mail
+`POST /system/admin/mail/send-test`
+Sends a test email using a template. Requires SMTP to be configured. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
+Parameters: type, lang, recipient
 
-### Retrieve platform user information
-`GET /platform-users/{username}`
-Retrieves the platform user's information.
-Parameters: username
+# Integrity
 
-### Delete user
-`DELETE /platform-users/{username}`
-Delete user account from the Pryv.io platform. **This deletion is final**.
-Parameters: username
+## Check platform integrity
+`GET /system/check-platform-integrity`
+Runs the platform and user-index integrity checks. **Credential:** the admin key (also under `break-glass`), or an [administrator session](#authentication) holding `integrity:read`.
 
-### Deactivate MFA for user
-`DELETE /platform-users/{username}/mfa`
-Deactivate MFA for a user account from the Pryv.io platform.
-Parameters: username
+## Storage migrations status
+`GET /system/migrations-status`
+Whether the storage schema is behind the code, for deploy checks. With `migrations.autoRunOnStart: false` a core boots and serves with migrations pending, and the methods that need the new schema fail until `node bin/migrate.js up` has run:
 
-# Data structure
+## Event-types dictionary status
+`GET /system/event-types-status`
+Whether the published event-types dictionary has loaded. While it has never loaded the core runs `degraded` on its embedded dictionary and refuses unknown event types: alert on `degraded: true`. From 2.0.0-rc.92, `lastError` of a failed dow
 
-## Admin user
-An admin user's information.
+## Audit status
+`GET /system/audit-status`
+From 2.0.0-rc.90. How many audit records the answering core could not write since it started: alert on `lost.total` above 0. Counts only, with no account, method or message; the core's `error` log lines carry the failures. Each core answers
 
-## Admin permissions
-An admin user's permissions.
-
-## Platform user
-A platform user's information.
+# Operator CLIs
+The `bin/*.js` scripts complement the HTTP surface (they open the storages / platform database directly, so they work while the API is down). Key ones: - **admin.js**: setup and administrators: `setup-code`, `setup finish`, `claim-code`, `r

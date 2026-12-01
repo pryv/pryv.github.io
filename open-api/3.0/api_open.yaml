@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: ce33884
+  commit: 33bc29d
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -102,7 +102,7 @@ paths:
                     description: The root URL of the platform's account app (self-service account management, e.g. app-web-user-account), when the platform names one. The lib-js sign-in button uses it for its *Manage my account* link.
                   features:
                     type: object
-                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose, `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off). An absent key means an older server: treat the capability as unknown.'
+                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves, `transfer` where account delegation, mail and an account app make a transfer to a beneficiary possible; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off). An absent key means an older server: treat the capability as unknown.'
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -2881,6 +2881,106 @@ paths:
       security:
         - tokenHeader: []
         - tokenQuery: []
+  /oauth2/clients/validation:
+    post:
+      operationId: oauth2.clientsValidation
+      summary: Current validation of granted OAuth apps
+      tags:
+        - Accesses
+      x-pryv-method-ids:
+        - oauth2.clientsValidation
+      description: |-
+        From open-pryv.io 2.0.0-rc.92. For an account app's list of connected apps: for each OAuth app the account granted, the badge the consent screen would show now (see [OAuth control levels](https://pryv.github.io/customer-resources/oauth-app-review/#validation-levels-and-badges)), and whether the app is still served. An app may have lost its review, or been suspended, since the consent stamped its level on the grant (`clientData.oauth.client.validation.level`).
+
+        Called with the account's **personal** token, in the `Authorization` header or as `userToken` in the body; `username` is always in the body. An app or shared access, and a token obtained through [account delegation](https://pryv.github.io/guides/account-delegation/), are refused. Served by the core that hosts the account. Same CORS as the rest of the OAuth endpoints. Not audited; answered with `Cache-Control: no-store`.
+
+        Errors follow the OAuth form (`{ error, error_description }`), not the API's error object.
+
+        An app counts as granted only through the stamps the server writes on the account's accesses (a consent grant's `grantOf`, or an `app` session `oauth:<id>` carrying its `dataGrantId`), never through an access name the account chose. Client ids the account did not grant, unknown ids and removed clients are all left out of the answer, with nothing telling them apart.
+      x-pryv-trusted-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: The account's username.
+                clientIds:
+                  type: array
+                  items:
+                    type: string
+                  description: The OAuth client ids to look up (at most 50), as stored on the accesses (`oauth-grant:<clientId>`, `oauth:<clientId>`).
+                userToken:
+                  type: string
+                  description: The account's personal token, when it is not in the `Authorization` header.
+              required:
+                - username
+                - clientIds
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clients:
+                    type: object
+                    description: "One entry per granted client id: the `validation` block of the consent offer, `{ level, publisher?, validatedAt? }` (`level`: `appValidated`, `publisherValidated` or `nonValidated`; `publisher`: `{ name?, validated }`), plus `served`: `false` when the client is refused now (suspended, under review, not served on this core, a developer's client while the platform's registration mode is `curated`, or its level's policy is `refuse`)."
+                  meta:
+                    $ref: "#/components/schemas/meta"
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid_request`: `clientIds` is not an array of 1 to 256-character ids, or lists more than 50.
+          x-pryv-error-ids:
+            - invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "401":
+          description: |-
+            Specific errors:
+
+            - `invalid_request`: No `username` or no token, or they do not resolve to a valid session of the account (an expired personal token included).
+          x-pryv-error-ids:
+            - invalid_request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `access_denied`: The token is not a personal token of the account (an app or shared access, a delegated token).
+          x-pryv-error-ids:
+            - access_denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "421":
+          description: |-
+            Specific errors:
+
+            - `wrong_core`: The account is hosted on another core: send the request to the URL given in `coreUrl`.
+          x-pryv-error-ids:
+            - wrong_core
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
   /access-info:
     get:
       operationId: getAccessInfo
@@ -5118,12 +5218,12 @@ paths:
                             enum:
                               - delete
                               - transfer
-                            description: What happens at the deadline. Only `delete` is offered today; `transfer` is to come.
+                            description: "What happens at the deadline: `delete`, or `transfer` to a beneficiary (holder's setting only; a platform preset always deletes)."
                         description: The policy in effect for the account.
                       setting:
                         type: object
                         nullable: true
-                        description: "The holder's own setting, `null` when the account follows the platform's policy: `mode`, `date` or `inactivityDays` as in `effective`, `action`, `acknowledgedNoReminders` (`true` when it was set on an account that cannot receive reminders) and `updatedAt` (when it was last changed)."
+                        description: "The holder's own setting, `null` when the account follows the platform's policy: `mode`, `date` or `inactivityDays` as in `effective`, `action`, `transfer` (with `action: \"transfer\"`: `email`, `notifyBeneficiary`, `fallback`, and `identityGiven: true` when a name or a date of birth is stored; those are never answered), `acknowledgedNoReminders` (`true` when it was set on an account that cannot receive reminders) and `updatedAt` (when it was last changed)."
                       lastActivity:
                         type: object
                         properties:
@@ -5200,7 +5300,14 @@ paths:
                         type: array
                         items:
                           type: string
-                        description: The actions the holder may choose (`delete` only where the holder may delete the account themselves); empty when none.
+                        description: "The actions the holder may choose: `delete` only where the holder may delete the account themselves, `transfer` where the platform can run a [transfer](https://pryv.github.io/customer-resources/account-auto-deletion/#transfer-to-a-beneficiary) (account delegation on, mail, an account app); empty when none."
+                      transfer:
+                        type: object
+                        nullable: true
+                        description: "The current or last transfer of the account, `null` when there was none: `status` (`named`: the beneficiary was told at setup; `open`: the claim window is open; `claimed`: claimed by an account, its acceptance pending; `completed`, `declined`, `cancelled`, `lapsed`: the window ended without a claim and the account was kept; `fallback-delete`), `email` (the beneficiary's address), `beneficiaryNotifiedAt`, `openedAt` and `endsAt` (the claim window), `claimedBy` (`{ username, at }`), `failedClaims` (`{ count, lastAt }`: claims made with a wrong link; they refuse nothing), `ownerNotifiedAt`, `closedAt` and `closedReason` (`owner-activity`, `delegate-activity`, `owner-change`, `declined`). Never the beneficiary's name or date of birth."
+                      claimWindowDays:
+                        type: number
+                        description: How long a beneficiary has to claim the account once a transfer starts, in days.
                     description: The account's auto-deletion schedule. Times are [timestamps](https://pryv.github.io/reference/#data-structure-timestamp) (seconds).
                   meta:
                     $ref: "#/components/schemas/meta"
@@ -5281,6 +5388,7 @@ paths:
         - **What the platform allows** (see `bounds`, `userOverride`, `allowUserOptOut` and `actions` in the answer, and `features.autoDeletion` in [service info](https://pryv.github.io/reference/#service-info)): `inactivityDays` between `minDays` and `maxDays` (by default 90 to 3650), a `date` at least `minLeadDays` days from now (by default 14), a chosen date or period only when `userOverride` is true, `never` while a platform preset covers the account only when `allowUserOptOut` is true, `inactivity` only where the platform records account use (`features.autoDeletion.triggers`). The `delete` action is offered only where the holder may delete the account themselves (platform setting `user-account.delete` with `personalToken`): nobody schedules what they could not do directly.
         - **No reminder possible.** On an account that has no email address, or on a platform that sends no mail, a date or a period is accepted only with `acknowledgeNoReminders: true`.
         - **Confirmation.** Every change, clearing included, is confirmed by a mail to the account's email address; that mail is the first notice of a schedule. A mail that fails does not fail the change.
+        - **Transfer.** With `action: "transfer"` the account is not deleted at the deadline: a claim window opens, the beneficiary is mailed a claim link and becomes the account's controller ([account delegation](https://pryv.github.io/guides/account-delegation/)) by claiming it with [transfer claim](https://pryv.github.io/reference/#methods-account-account-transferClaim). Setting or changing a transfer (beneficiary, `fallback`, `notifyBeneficiary`, name or date of birth) needs the password, and so does going from `transfer` to `delete`. With `notifyBeneficiary: "atSetup"` the beneficiary is mailed at once, with a link to [decline](https://pryv.github.io/reference/#methods-account-account-transferDecline). In `inactivity` mode, use of the account before a claim cancels the transfer and restarts the clock. At the end of the window without a claim, `fallback` applies: `keep` leaves the account (the setting becomes `never`, or the platform's policy where opting out is not allowed), `delete` erases it as a scheduled deletion would. See [Account auto-deletion](https://pryv.github.io/customer-resources/account-auto-deletion/#transfer-to-a-beneficiary).
       x-pryv-trusted-only: true
       requestBody:
         required: true
@@ -5308,7 +5416,10 @@ paths:
                   enum:
                     - delete
                     - transfer
-                  description: "With `date` or `inactivity`: what happens at the deadline. Default `delete`, the only action offered today (`transfer` is to come); an action the platform does not offer is refused."
+                  description: "With `date` or `inactivity`: what happens at the deadline, `delete` (default) or `transfer`; an action the platform does not offer is refused."
+                transfer:
+                  type: object
+                  description: "With `action: \"transfer\"` (refused otherwise): `email` (required, the beneficiary's address, not the account's own), `notifyBeneficiary` (required: `atSetup` mails the beneficiary now with a decline link, `atTrigger` only when the transfer starts), `fallback` (required: `delete` or `keep`, what happens without a claim; `delete` only where the holder may delete the account), and optionally `name` and `dateOfBirth` (`YYYY-MM-DD`). Name and date of birth are only used by the platform operator to identify a beneficiary the email cannot reach; they are stored encrypted, never answered, and erased when the transfer ends. Sending either replaces both (`\"\"` and `\"\"` remove them); sending neither keeps them for the same beneficiary."
                 acknowledgeNoReminders:
                   type: boolean
                   enum:
@@ -5368,12 +5479,12 @@ paths:
                             enum:
                               - delete
                               - transfer
-                            description: What happens at the deadline. Only `delete` is offered today; `transfer` is to come.
+                            description: "What happens at the deadline: `delete`, or `transfer` to a beneficiary (holder's setting only; a platform preset always deletes)."
                         description: The policy in effect for the account.
                       setting:
                         type: object
                         nullable: true
-                        description: "The holder's own setting, `null` when the account follows the platform's policy: `mode`, `date` or `inactivityDays` as in `effective`, `action`, `acknowledgedNoReminders` (`true` when it was set on an account that cannot receive reminders) and `updatedAt` (when it was last changed)."
+                        description: "The holder's own setting, `null` when the account follows the platform's policy: `mode`, `date` or `inactivityDays` as in `effective`, `action`, `transfer` (with `action: \"transfer\"`: `email`, `notifyBeneficiary`, `fallback`, and `identityGiven: true` when a name or a date of birth is stored; those are never answered), `acknowledgedNoReminders` (`true` when it was set on an account that cannot receive reminders) and `updatedAt` (when it was last changed)."
                       lastActivity:
                         type: object
                         properties:
@@ -5450,7 +5561,14 @@ paths:
                         type: array
                         items:
                           type: string
-                        description: The actions the holder may choose (`delete` only where the holder may delete the account themselves); empty when none.
+                        description: "The actions the holder may choose: `delete` only where the holder may delete the account themselves, `transfer` where the platform can run a [transfer](https://pryv.github.io/customer-resources/account-auto-deletion/#transfer-to-a-beneficiary) (account delegation on, mail, an account app); empty when none."
+                      transfer:
+                        type: object
+                        nullable: true
+                        description: "The current or last transfer of the account, `null` when there was none: `status` (`named`: the beneficiary was told at setup; `open`: the claim window is open; `claimed`: claimed by an account, its acceptance pending; `completed`, `declined`, `cancelled`, `lapsed`: the window ended without a claim and the account was kept; `fallback-delete`), `email` (the beneficiary's address), `beneficiaryNotifiedAt`, `openedAt` and `endsAt` (the claim window), `claimedBy` (`{ username, at }`), `failedClaims` (`{ count, lastAt }`: claims made with a wrong link; they refuse nothing), `ownerNotifiedAt`, `closedAt` and `closedReason` (`owner-activity`, `delegate-activity`, `owner-change`, `declined`). Never the beneficiary's name or date of birth."
+                      claimWindowDays:
+                        type: number
+                        description: How long a beneficiary has to claim the account once a transfer starts, in days.
                     description: The account's auto-deletion schedule. Times are [timestamps](https://pryv.github.io/reference/#data-structure-timestamp) (seconds).
                   meta:
                     $ref: "#/components/schemas/meta"
@@ -5522,11 +5640,13 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-parameters-format`: A parameter is malformed or unknown: `date` is not an instant with a time and an offset, or `date` / `inactivityDays` is missing for its mode or given with another one (`data.param` names it).
+            - `invalid-parameters-format`: A parameter is malformed or unknown: `date` is not an instant with a time and an offset, or `date` / `inactivityDays` is missing for its mode or given with another one, or `transfer` without `action: "transfer"` and a date or a period (`data.param` names it).
+            - `auto-deletion-transfer-invalid`: The `transfer` settings are not valid; `data.param` names the field (`email`, `notifyBeneficiary`, `fallback`, `dateOfBirth`).
             - `auto-deletion-out-of-bounds`: `inactivityDays` is outside the platform's range, or `date` is nearer than `minLeadDays`; `data` names the parameter (`param`) and the bound (`minDays` and `maxDays`, or `minLeadDays`).
             - `auto-deletion-no-email`: No reminder can reach the account (`data.reason`: `no-email`, or `mail-not-configured`): send `acknowledgeNoReminders: true` to set it anyway.
           x-pryv-error-ids:
             - invalid-parameters-format
+            - auto-deletion-transfer-invalid
             - auto-deletion-out-of-bounds
             - auto-deletion-no-email
           content:
@@ -5576,6 +5696,192 @@ paths:
             - `unavailable-method`: The platform has turned the feature off.
           x-pryv-error-ids:
             - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
+  /account/auto-deletion/transfer-claim:
+    post:
+      operationId: account.transferClaim
+      summary: Claim a transferred account
+      tags:
+        - Account management
+      x-pryv-method-ids:
+        - account.transferClaim
+      description: |-
+        Claims an account its holder set to be transferred, with the token of the claim link mailed to the beneficiary (no access token: the link is the credential). Called on the core of the account being transferred (the username in the link), with `claimant`: the account, on any core of the platform, that takes over. Not available inside a batch call. This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
+
+        The first claim binds the transfer to `claimant` and sends it a delegation invite on the holder's behalf (`status: "invited"`). The claimant accepts it with [accept attach](https://pryv.github.io/guides/account-delegation/) (`delegations.acceptAttach`) on its own core, signed in to its own account; the next claim then completes the transfer (`status: "completed"`): the claimant controls the account, the holder's auto-deletion setting is cleared, the beneficiary's name and date of birth are erased, and both are mailed. A repeat by the same account answers the same; an invite that expired inside the window is sent again; a claimant that already controls the account completes the transfer at once.
+
+        A valid link always proceeds. Claims with a wrong link count on the client address's budget of failed secrets (as wrong passwords do) and are reported to the holder (`transfer.failedClaims`); they refuse nothing else.
+      x-pryv-trusted-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                appId:
+                  type: string
+                  description: Your app's unique identifier.
+                token:
+                  type: string
+                  description: The token of the claim link.
+                claimant:
+                  type: string
+                  description: The username of the account taking over.
+              required:
+                - appId
+                - token
+                - claimant
+            examples:
+              example-1:
+                value:
+                  appId: my-app-id
+                  token: Zc1tPa6iKqZp7oF2b0p3jw0K6RkzN1mWl8E2u3V4x5Y
+                  claimant: user-123-abc
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transfer:
+                    type: object
+                    description: "`{ status, username }`: `status` is `invited` (accept the invite on the claimant's core, then claim again) or `completed`; `username` is the transferred account."
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                example-1:
+                  value:
+                    transfer:
+                      status: invited
+                      username: chuangzi
+        "403":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-invalid-link`: The token is not valid (unknown, replaced by a newer transfer, or the transfer was cancelled or declined). One answer for all cases.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-invalid-link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "409":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-claimed`: Another account already claimed this transfer.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "410":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-expired`: The claim window has ended.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "429":
+          description: |-
+            Specific errors:
+
+            - `too-many-attempts`: Too many failed secrets from the client address. Retry after the `Retry-After` header (seconds).
+          x-pryv-error-ids:
+            - too-many-attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
+  /account/auto-deletion/transfer-decline:
+    post:
+      operationId: account.transferDecline
+      summary: Decline a transfer
+      tags:
+        - Account management
+      x-pryv-method-ids:
+        - account.transferDecline
+      description: "Declines a transfer, with the token of the decline link mailed to the beneficiary (no access token: the link is the credential). Not available inside a batch call; same trusted app verification as [claim](https://pryv.github.io/reference/#methods-account-account-transferClaim). The holder is mailed and the holder's `fallback` applies: before the deadline the setting becomes a deletion on the same schedule (`delete`) or `never` (`keep`); during the claim window the account is kept at once, or erased at the platform's next pass. Declining again answers the same."
+      x-pryv-trusted-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                appId:
+                  type: string
+                  description: Your app's unique identifier.
+                token:
+                  type: string
+                  description: The token of the decline link.
+              required:
+                - appId
+                - token
+            examples:
+              example-1:
+                value:
+                  appId: my-app-id
+                  token: q8Hn2Lr5sT0vW3yZ6bC9dF1gJ4kM7nP0rS3uX6zA2cE
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  declined:
+                    type: boolean
+                    enum:
+                      - true
+                    description: The transfer is declined.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                example-1:
+                  value:
+                    declined: true
+        "403":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-invalid-link`: The token is not valid, or the transfer can no longer be declined. A beneficiary who already claimed may still decline: the delegation invite is withdrawn.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-invalid-link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "409":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-claimed`: The claimant already accepted the delegation invite: the transfer is completed, a decline comes too late.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-claimed
           content:
             application/json:
               schema:
@@ -6060,7 +6366,9 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: 'One entry per delegate: `relId`, `delegate` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt`, `activatedAt` and `lastTokenIssuedAt`.'
+                    description: |-
+                      One entry per delegate: `relId`, `delegate` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt`, `activatedAt`, `lastTokenIssuedAt` and `origin`.
+                      `origin` (from open-pryv.io 2.0.0-rc.93) tells how the relationship was made: `"created"` (the delegate created this account, see [create a controlled account](https://pryv.github.io/reference/#methods-delegations-delegations-createAccount)) or `"attached"` (this account invited an existing delegate, whatever the relationship's `status`). It is read-only, set by the platform when the relationship is made; relationships made by an earlier release get the value from their history.
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6075,6 +6383,7 @@ paths:
                         requestedAt: 1631000000
                         activatedAt: 1631000500
                         lastTokenIssuedAt: 1631004000
+                        origin: attached
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -6101,7 +6410,9 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: 'One entry per controlled account: `relId`, `controlled` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt` and `activatedAt`.'
+                    description: |-
+                      One entry per controlled account: `relId`, `controlled` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt`, `activatedAt` and `origin`.
+                      `origin` (from open-pryv.io 2.0.0-rc.93) tells how the relationship was made: `"created"` (this account created the controlled account, see [create a controlled account](https://pryv.github.io/reference/#methods-delegations-delegations-createAccount)) or `"attached"` (the controlled account invited this account, whatever the relationship's `status`). It is read-only, set by the platform when the relationship is made; relationships made by an earlier release get the value from their history.
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6115,6 +6426,7 @@ paths:
                         status: active
                         requestedAt: 1631000000
                         activatedAt: 1631000500
+                        origin: attached
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -7208,7 +7520,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.

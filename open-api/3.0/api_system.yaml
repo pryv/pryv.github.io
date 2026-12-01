@@ -7,7 +7,7 @@ info:
 
     Generated from the [API reference](https://pryv.github.io/reference-system/) at every documentation build: do not edit by hand. The reference is the authoritative description; report differences at https://github.com/pryv/open-pryv.io/issues.
 
-    Methods flagged admin-only take the platform admin key in the `Authorization` header.
+    Methods flagged admin-only take the platform admin key, or an administrator session (`AdminSession <token>`, from open-pryv.io 2.0.0-rc.91), in the `Authorization` header. See the Admin API reference: https://pryv.github.io/reference-admin/#authentication
   contact:
     url: https://github.com/pryv/open-pryv.io/issues
   license:
@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: ce33884
+  commit: 33bc29d
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -45,8 +45,27 @@ paths:
         - Admin
       x-pryv-method-ids:
         - users.get
-      description: Get the list of all users registered on the platform.
+      description: Get the list of all users registered on the platform. An administrator session needs `users:read`. From 2.0.0-rc.92 the list can be read in pages, and the call is recorded in the core's [platform trail](https://pryv.github.io/customer-resources/admin-audit/) (a `search` as its keyed hash).
       x-pryv-server: core
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: number
+          description: "From 2.0.0-rc.92: the page size, 1 to 1000. Without `limit`, `skip` and `search`, every user, as before."
+        - in: query
+          name: skip
+          required: false
+          schema:
+            type: number
+          description: "From 2.0.0-rc.92: the users to skip."
+        - in: query
+          name: search
+          required: false
+          schema:
+            type: string
+          description: "From 2.0.0-rc.92: a username prefix, at most 64 characters."
       responses:
         "200":
           description: 200 OK
@@ -60,6 +79,9 @@ paths:
                     items:
                       type: object
                     description: "One object per user: `username`, `id`, `email` and `language`, plus `core`, the URL of the core that hosts the account, on a multi-core platform."
+                  total:
+                    type: number
+                    description: "With `limit`, `skip` or `search`: the number of users matching `search` (all of them without it), before `skip` and `limit`."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -555,11 +577,11 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header).
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
-        An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
 
         Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
       x-pryv-server: core
@@ -601,6 +623,9 @@ paths:
                   removedSetting:
                     type: boolean
                     description: The holder's own schedule was removed.
+                  transferCancelled:
+                    type: boolean
+                    description: An open transfer claim window was cancelled.
                   was:
                     type: object
                     description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
@@ -621,6 +646,7 @@ paths:
                   value:
                     cleared: true
                     removedSetting: false
+                    transferCancelled: false
                     notified: mail
         "400":
           description: |-
@@ -646,6 +672,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
+        "409":
+          description: |-
+            Specific errors:
+
+            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
+          x-pryv-error-ids:
+            - auto-deletion-transfer-claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "451":
           description: |-
             Specific errors:
@@ -653,6 +690,17 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
+          x-pryv-error-ids:
+            - api-unavailable
           content:
             application/json:
               schema:
@@ -705,7 +753,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `transfer-fallback` and `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.
@@ -856,7 +904,7 @@ paths:
       x-pryv-method-ids:
         - config.effective.get
       description: |-
-        The configuration the answering core runs with (from open-pryv.io 2.0.0-rc.90), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force), a configuration baseline, or comparing cores. It shows configured values, not that a control works. Per core and per API worker: call each core (see `GET /system/admin/cores`); values only the master process sets are not in it. Audited without a user, logged, never cached (`Cache-Control: no-store`).
+        The configuration the answering core runs with (from open-pryv.io 2.0.0-rc.90), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force), a configuration baseline, or comparing cores. It shows configured values, not that a control works. Per core and per API worker: call each core (see `GET /system/admin/cores`); values only the master process sets are not in it. Audited without a user, logged, never cached (`Cache-Control: no-store`). An administrator session needs `configEffective:read`. From 2.0.0-rc.92, a value held in the [platform store](https://pryv.github.io/customer-resources/platform-configuration/) is reported with source `platform-db`.
 
         **Entries.** `keys` maps each dotted path (`http.port`, `oauth.signingKeys.0.kid`; a `.` inside a name is written `\.`) to `{ value, source, scope }`, sorted. `source` is the layer that set the value: `default-file`, `base-file` (the `--config` or `NODE_ENV` file), `override-file`, `bootstrap-file`, `env`, `argv`, `derived` (computed at boot), `service-info`, `shipped-plugin`, `built-in`, or `platform-db` for an observability value a platform setting decides. `scope` is `platform` when every core of the platform is expected to hold the same value, `core` when it differs by design (host, ports, paths, local credentials, local tuning). Only the sections of the shipped `default-config.yml` (plus `service`, `serviceInfoUrl`, `accessState`) are reported: other environment variables and command-line flags never are, and unknown top-level keys of the configuration files are listed by name in `configMeta.unknownTopLevelKeys`.
 
@@ -1578,7 +1626,7 @@ paths:
       x-pryv-method-ids:
         - email.username.get
       description: |-
-        Get the username of a Pryv.io account according to the given email. This API method can be disabled in the [platform configuration](https://pryv.github.io/reference-admin/#platform-settings).
+        Get the username of a Pryv.io account according to the given email. No setting turns it off: the lookups of an address are counted per client address, with the other public email lookups (`check_email`, `uid`, `/reg/cores?email=`, the registration email challenge), 30 a minute, past which the call answers `429` with `Retry-After`.
 
         On multi-node platforms that store identifiers pseudonymised, a node that does not host the requested account answers with a `307` redirect to the account's home node — the home node URL is also returned in a `{ "server": "<url>" }` JSON body for clients that do not follow redirects automatically. The home node resolves and returns the username. Clients that follow redirects (including the official libraries) handle this transparently; single-node platforms answer directly without a redirect.
       x-pryv-server: register
@@ -2220,7 +2268,7 @@ paths:
                   description: The subdomain to set records for.
                 records:
                   type: object
-                  description: 'The DNS records to set (e.g. `{ "TXT": "challenge-value" }`).'
+                  description: 'The DNS records to set: keys `a`, `aaaa`, `txt` (a string or a list of strings, at most 32 values per key) and `cname`, in lower case (e.g. `{ "txt": ["challenge-value"] }`).'
               required:
                 - subdomain
                 - records
@@ -2401,7 +2449,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
@@ -2447,4 +2495,4 @@ components:
       type: apiKey
       in: header
       name: Authorization
-      description: Platform admin key.
+      description: Platform admin key, or `AdminSession <token>` (an administrator session).
