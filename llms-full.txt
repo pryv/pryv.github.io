@@ -686,6 +686,49 @@ Parameters: since, limit, after
 Tells whether an account of this user id, or of this username (any case), was erased, and when. A POST so that the id or name looked up stays out of URLs and access logs. The name is the one the account held when erased: its aliases are not
 Parameters: userId, username
 
+### Managed storage
+The [managed store](/customer-resources/managed-storage/) of each account: streams and events the platform controls (stream ids `:_managed:...`), and the managed data an erased account left behind (the **retained data**). From the open-pryv
+
+#### Get managed storage status
+`GET /system/admin/managed-storage/accounts/{username}`
+Whether the account is enabled (it holds a root platform access) and how much managed data it holds. Permission `managedStorage:read`.
+Parameters: username
+
+#### Create the root platform access
+`POST /system/admin/managed-storage/accounts/{username}/root`
+Creates the account's root platform access, or answers the existing one (same id and token): the call is idempotent. The root is an `app` access named `platform:root`, without expiry, holding `manage` on the store root `:_managed:`. With it
+Parameters: username
+
+#### Delete the root platform access
+`DELETE /system/admin/managed-storage/accounts/{username}/root`
+Deletes the account's root platform access and every access it created. The managed data stays. A running core may still accept a deleted token until its access cache expires (`caching.accessMaxAgeSeconds`, 60 seconds by default). Permissio
+Parameters: username
+
+#### List retained data
+`GET /system/admin/managed-storage/retained`
+Lists the retained data of this core: the managed data of the erased accounts it held, kept under a retention record (`managedStorage.onUserDelete: keep`, the default), oldest erasure first, and the orphan managed data the retention sweep a
+Parameters: limit, skip
+
+#### Look up retained data
+`POST /system/admin/managed-storage/retained/lookup`
+Finds the retained data of an erased account by its user id, or by its username (any case). A POST so that the id or name stays out of URLs and access logs. A username is matched through the keyed hash of the [erasure ledger](#erasures), un
+Parameters: userId, username
+
+#### Get retained streams
+`GET /system/admin/managed-storage/retained/{userId}/streams`
+The managed stream tree of an erased account, trashed streams included, ids as the API shows them (`:_managed:...`). Retained data is read-only. Permission `managedStorage:read`.
+Parameters: userId
+
+#### Get retained events
+`GET /system/admin/managed-storage/retained/{userId}/events`
+The managed events of an erased account (any state but deleted), stream ids as the API shows them. Permission `managedStorage:read`.
+Parameters: userId, streams, types, fromTime, toTime, limit, skip, sortAscending
+
+#### Purge retained data
+`DELETE /system/admin/managed-storage/retained/{userId}`
+Purges the retained data of an erased account and its retention record, for good. Permission `managedStorage:delete`, recent second factor. Without a call, `managedStorage.retentionDays` (when set) purges the data its erasure is older than.
+Parameters: userId
+
 ### Get the effective configuration
 `GET /system/admin/config/effective`
 The configuration the answering core runs with (from open-pryv.io 2.0.0-rc.90), one entry per key with the layer that set it, secrets redacted. For a record of processing activities or an impact assessment (the technical measures in force),

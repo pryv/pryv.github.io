@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: f4326d6
+  commit: cd67f59
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -103,7 +103,7 @@ paths:
                     description: The root URL of the platform's account app (self-service account management, e.g. app-web-user-account), when the platform names one. The lib-js sign-in button uses it for its *Manage my account* link.
                   features:
                     type: object
-                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off). An absent key means an older server: treat the capability as unknown.'
+                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off), and `managedStorage` (`true` when the platform runs a [managed store](https://pryv.github.io/customer-resources/managed-storage/), stream ids `:_managed:...`: the store is never included unless asked for, so an export tool reads it explicitly; from the open-pryv.io release after 2.0.0-rc.95). An absent key means an older server: treat the capability as unknown.'
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -1000,7 +1000,7 @@ paths:
 
             **[Streams query](https://pryv.github.io/reference/#data-structure-streams-query)**: Object used for filtering events by complex streamIds relations.
 
-            By default, all accessible events are returned regardless of their stream.
+            By default, all accessible events are returned regardless of their stream, except those of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams, where the platform runs one), which are returned only when `streams` names them (or the store root `:_managed:`).
         - in: query
           name: tags
           required: false
@@ -2031,7 +2031,7 @@ paths:
           schema:
             allOf:
               - $ref: "#/components/schemas/identifier"
-          description: "The id of the parent stream from which to retrieve streams. Default: `null` (returns all accessible streams from the root level)."
+          description: "The id of the parent stream from which to retrieve streams. Default: `null` (returns all accessible streams from the root level). The root level does not list the [managed store](https://pryv.github.io/customer-resources/managed-storage/): ask for its tree with `parentId: ':_managed:'`."
         - in: query
           name: state
           required: false
@@ -2370,6 +2370,8 @@ paths:
         Gets accesses that were created by your access token, unless you're using a personal token then it returns all accesses.
         Only returns accesses that are active when making the request. To include accesses that have expired or were deleted, use
         the `includeExpired` or `includeDeletions` parameters respectively.
+
+        The platform accesses of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) are never listed to another access, the personal one included (see `clientData` in the [access](https://pryv.github.io/reference/#data-structure-access) structure).
 
         A delegated personal access ([account delegation](https://pryv.github.io/guides/account-delegation/#credentials-of-the-accounts-other-accesses)) also lists all accesses, but receives `token` and `apiEndpoint` only for itself and for the accesses it created; the other accesses are returned without them.
 
@@ -7277,6 +7279,8 @@ components:
           description: |-
             The identifier for the stream. Automatically generated if not set when creating the stream. An id made only of lowercase letters, digits and dashes (1 to 100 characters) is kept exactly as given; any other id is **slugified** (e.g. `pas encodé de bleu!` becomes `pas-encode-de-bleu`).
 
+            A stream of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from the open-pryv.io release after 2.0.0-rc.95, where the platform runs one) has an id starting with `:_managed:` and a parent in that store (the store root is `:_managed:`); an unprefixed id with a managed parent, or a `:_managed:` id without `parentId`, is refused (`invalid-request-structure`), and a stream cannot move to or from another store.
+
             Unique.
 
             Read-only (except at creation).
@@ -7369,6 +7373,8 @@ components:
 
             Can be changed with [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update), except on an OAuth session access (named `oauth:<clientId>`).
 
+            Names starting with `platform:` (any letter case) are reserved to the platform accesses of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from the open-pryv.io release after 2.0.0-rc.95): any other creator or update is refused (`403 forbidden`), and the server prefixes the name of an access a platform access creates.
+
             Unique per type and device.
         deviceName:
           type: string
@@ -7390,6 +7396,8 @@ components:
                   To be used with `level` property only.
                   The id of the stream or the tag the permission applies to, or `*` for all streams/tags. Stream permissions are recursively applied to child streams.
 
+                  `*` does not cover the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams): a permission on it names its streams, or the store root `:_managed:`, explicitly. The holder's personal access and every access it creates hold at most what the platform's managed-store policy gives.
+
                   A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored.
               tag:
                 anyOf:
@@ -7398,6 +7406,8 @@ components:
                 description: |-
                   To be used with `level` property only.
                   The id of the stream or the tag the permission applies to, or `*` for all streams/tags. Stream permissions are recursively applied to child streams.
+
+                  `*` does not cover the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams): a permission on it names its streams, or the store root `:_managed:`, explicitly. The holder's personal access and every access it creates hold at most what the platform's managed-store policy gives.
 
                   A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored.
               level:
@@ -7508,6 +7518,8 @@ components:
             The `dpop` key is reserved for the sender-constrained (DPoP) key binding that the OAuth token endpoint writes: a create request that supplies it is refused, and an update that would add, change or remove it (including `clientData: null` on a bound access) is refused.
 
             The `delegation` key is reserved: the server sets it on the accesses [account delegation](https://pryv.github.io/guides/account-delegation/) manages and on the accesses granted through a delegation, a request that supplies it is refused, and it is kept when the rest of `clientData` is updated.
+
+            The `managedStorage` key is reserved: the server writes it on the platform accesses of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`{ role: "root" }`, or `{ role: "child", rootId }` on an access the root created). A create or update body that supplies it is refused (`403 forbidden`), whoever sends it, and it is kept when the rest of `clientData` is updated. Platform accesses are hidden from every other access of the account: not listed by [get accesses](https://pryv.github.io/reference/#methods-accesses-accesses-get), `unknown-resource` to the other access methods, never matched by [check app authorization](https://pryv.github.io/reference/#methods-accesses-accesses-checkApp), no `accessesChanged` notification. They hold stream permissions of the managed store only (`invalid-operation` otherwise), no `randomAlias`, and `webhooks` and `secretSharing` as `forbidden`.
         integrity:
           allOf:
             - $ref: "#/components/schemas/integrity"
