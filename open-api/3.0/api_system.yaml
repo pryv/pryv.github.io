@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: cd67f59
+  commit: 3bae8fd
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -580,11 +580,11 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header) to the admin key, and from open-pryv.io 2.0.0-rc.96 `400 invalid-operation` with `data.homeCoreUrl` to an administrator session.
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header) to the admin key, and from open-pryv.io 2.0.0-rc.96 `400 invalid-operation` with `data.homeCoreUrl` to an administrator session.
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
-        A transfer claim window not claimed yet is cancelled, as a use of the account would cancel it, and the beneficiary is told; a pending claim invite is withdrawn first. Once the claimant controls the account the transfer is done: it is completed and the call answers `409`. An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
+        An erasure already started, or starting while the call runs, is not stopped (`400`, `data.reason: "erasure-in-progress"`).
 
         Every change is mailed to the holder with the `reason` as written (template `account-deletion-scheduled`, variables `BY_OPERATOR` and `OPERATOR_REASON`; platforms seeded earlier must set that template again first, or the mail ends with the advice to change the password) and recorded in the account's own audit trail (`account.autoDeletion.resetByAdmin`). The call itself is audited without a user. A call that finds nothing pending changes nothing and answers `cleared: false`.
       x-pryv-server: core
@@ -626,9 +626,6 @@ paths:
                   removedSetting:
                     type: boolean
                     description: The holder's own schedule was removed.
-                  transferCancelled:
-                    type: boolean
-                    description: An open transfer claim window was cancelled.
                   was:
                     type: object
                     description: "The schedule before the call: `source`, `mode`, `action`, `deleteAt`."
@@ -649,7 +646,6 @@ paths:
                   value:
                     cleared: true
                     removedSetting: false
-                    transferCancelled: false
                     notified: mail
         "400":
           description: |-
@@ -675,17 +671,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
-        "409":
-          description: |-
-            Specific errors:
-
-            - `auto-deletion-transfer-claimed`: The claimant already controls the account: the transfer was completed.
-          x-pryv-error-ids:
-            - auto-deletion-transfer-claimed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
         "451":
           description: |-
             Specific errors:
@@ -693,17 +678,6 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/error-response"
-        "503":
-          description: |-
-            Specific errors:
-
-            - `api-unavailable`: A pending claim invite could not be removed on this core (a storage error); nothing changed, the call can be repeated.
-          x-pryv-error-ids:
-            - api-unavailable
           content:
             application/json:
               schema:
@@ -756,7 +730,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `transfer-fallback`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `transfer-fallback` and `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger); `managedData` (`none`, `erased` or `retained`: what became of the account's [managed data](https://pryv.github.io/reference-system/#managed-storage), from the open-pryv.io release after 2.0.0-rc.95; absent on rows written by a core without the managed store or by an earlier release). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger); `managedData` (`none`, `erased` or `retained`: what became of the account's [managed data](https://pryv.github.io/reference-system/#managed-storage), from open-pryv.io 2.0.0-rc.97; absent on rows written by a core without the managed store or by an earlier release). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.
@@ -2871,6 +2845,11 @@ paths:
         DNS records are answered before usernames, so a new record under the name of an
         existing account is refused with `409 item-already-exists` (an existing record can
         still be updated), and a record name cannot be registered as a username.
+
+        From open-pryv.io 2.0.0-rc.98 records hold `mx` and `caa` too, the subdomain `@` holds
+        the bare domain's records, and a write is checked by the zone's guards, as for the
+        administrator-session route [Set a DNS record](https://pryv.github.io/reference-admin/#set-a-dns-record):
+        see [DNS configuration](https://pryv.github.io/customer-resources/dns-config/#guards).
       x-pryv-server: register
       requestBody:
         required: true
@@ -2881,10 +2860,15 @@ paths:
               properties:
                 subdomain:
                   type: string
-                  description: The subdomain to set records for.
+                  description: The subdomain to set records for; from 2.0.0-rc.98, `@` for the bare domain.
                 records:
                   type: object
-                  description: 'The DNS records to set: keys `a`, `aaaa`, `txt` (a string or a list of strings, at most 32 values per key) and `cname`, in lower case (e.g. `{ "txt": ["challenge-value"] }`).'
+                  description: 'The DNS records to set: keys `a`, `aaaa`, `txt` (a string or a list of strings, at most 32 values per key) and `cname`, in lower case (e.g. `{ "txt": ["challenge-value"] }`). From 2.0.0-rc.98 also `mx` (`[{ priority, exchange }]`) and `caa` (`[{ flags, tag, value }]`), and at `@` the keys `a`, `aaaa`, `txt`, `mx`, `caa`, `ns`, `soa`: see [Set a DNS record](https://pryv.github.io/reference-admin/#set-a-dns-record) for their rules.'
+                acknowledge:
+                  type: array
+                  items:
+                    type: string
+                  description: "From 2.0.0-rc.98: guards passed knowingly, `caa-blocks-certificates` or `ns-delegates-away`. Any other name answers `400`."
               required:
                 - subdomain
                 - records
@@ -2899,16 +2883,24 @@ paths:
                   subdomain:
                     type: string
                     description: The subdomain.
+                  records:
+                    type: object
+                    description: The records stored.
                   status:
                     type: string
                     description: "`ok` on success."
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+                    description: From 2.0.0-rc.98, when a guard only warns (a CAA set that does not name `letsencrypt.org` while the platform renews its certificates with another ACME directory).
                   meta:
                     $ref: "#/components/schemas/meta"
         "400":
           description: |-
             Specific errors:
 
-            - `invalid-parameters`: The body is not an object, `subdomain` or `records` is missing or of the wrong type, or the record is not a valid DNS record (the message names the first problem).
+            - `invalid-parameters`: The body is not an object, `subdomain` or `records` is missing or of the wrong type, the record is not a valid DNS record (the message names the first problem), or `acknowledge` holds an unknown name.
           x-pryv-error-ids:
             - invalid-parameters
           content:
@@ -2930,8 +2922,14 @@ paths:
           description: |-
             Specific errors:
 
+            - `dns-cores-not-ready`: From 2.0.0-rc.98: a write of `@`, `mx` or `caa` while a core-info row carries no `release` (`data.cores`).
+            - `dns-caa-blocks-certificates`: From 2.0.0-rc.98: a CAA set that would stop the platform's Let's Encrypt renewal; repeat with `acknowledge: ["caa-blocks-certificates"]` if intended.
+            - `would-lock-out`: From 2.0.0-rc.98: an `@` NS set that reaches no core running the DNS server; repeat with `acknowledge: ["ns-delegates-away"]` if intended.
             - `item-already-exists`: The subdomain has no record yet and an account holds that name.
           x-pryv-error-ids:
+            - dns-cores-not-ready
+            - dns-caa-blocks-certificates
+            - would-lock-out
             - item-already-exists
           content:
             application/json:
@@ -3065,7 +3063,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.

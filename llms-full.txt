@@ -512,7 +512,7 @@ Parameters: delegateUsername
 
 ### Accept a delegation
 `POST /delegations/controlled/{username}/accept`
-Called by an invited delegate to accept a pending delegation from the controlled account `{username}`. Idempotent: re-accepting an already active relationship returns the settled record. Requires a personal access token.
+Called by an invited delegate to accept a pending delegation from the controlled account `{username}`. Idempotent: re-accepting an already active relationship returns the settled record. Requires a personal access token; from open-pryv.io 2
 Parameters: username
 
 ### Refuse a delegation
@@ -670,7 +670,7 @@ Support actions on an account's [auto-deletion](/customer-resources/account-auto
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
 Parameters: username, reason, removeSetting
 
 ### Erasures
@@ -687,7 +687,7 @@ Tells whether an account of this user id, or of this username (any case), was er
 Parameters: userId, username
 
 ### Managed storage
-The [managed store](/customer-resources/managed-storage/) of each account: streams and events the platform controls (stream ids `:_managed:...`), and the managed data an erased account left behind (the **retained data**). From the open-pryv
+The [managed store](/customer-resources/managed-storage/) of each account: streams and events the platform controls (stream ids `:_managed:...`), and the managed data an erased account left behind (the **retained data**). From open-pryv.io 
 
 #### Get managed storage status
 `GET /system/admin/managed-storage/accounts/{username}`
@@ -830,7 +830,7 @@ Parameters: count, message
 ### Update DNS records
 `POST /reg/records`
 Admin endpoint for updating runtime DNS entries (e.g. ACME challenge records for SSL certificate provisioning). Records are persisted to PlatformDB and propagated to all cores in a multi-core deployment. Requires admin authorization. DNS re
-Parameters: subdomain, records
+Parameters: subdomain, records, acknowledge
 
 ### Delete DNS records
 `DELETE /reg/records/{subdomain}`
@@ -1101,13 +1101,21 @@ From open-pryv.io 2.0.0-rc.93. The runtime DNS records the platform's embedded D
 
 ## Set a DNS record
 `POST /system/admin/dns/records`
-Adds or replaces the records of one name. Refused, before any second factor is asked for: a **new** record under a name the platform answers itself (a core id, `reg`, `access`, `mfa`, `lsc`, a hosted-site name, a static entry, the OAuth iss
-Parameters: subdomain, records
+Adds or replaces the records of one name (the whole record set of that name). Refused, before any second factor is asked for: a **new** record under a name the platform answers itself (a core id, `reg`, `access`, `mfa`, `lsc`, a hosted-site
+Parameters: subdomain, records, acknowledge
 
 ## Delete a DNS record
 `DELETE /system/admin/dns/records/{subdomain}`
-**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `dns:write`. A session needs a recent second factor for this act ([step-up](#step-up)): without one the call answers `403 forbidden` w
+From open-pryv.io 2.0.0-rc.98. `DELETE /system/admin/dns/records/@` removes the bare domain's row: every core serves its own `dns.records.root` again, and the generated NS and SOA where the files give none (see [Back to the files](/customer
 Parameters: subdomain
+
+## Get the DNS zone
+`GET /system/admin/dns/zone`
+From open-pryv.io 2.0.0-rc.98. What **this core's** DNS server serves for the platform's domain. Compare the `digest` of every core after a write to check that all of them serve it (see [Checking that every core serves a change](/customer-r
+
+## Refresh the DNS zone
+`POST /system/admin/dns/refresh`
+From open-pryv.io 2.0.0-rc.98. As [Get the DNS zone](#get-the-dns-zone), after this core's DNS server reloaded the store rows, so that it serves a change at once instead of within its 30 s refresh. At most one reload per second per core: a 
 
 # Users
 Since an administrator session may hold its permission through a grant covering this core only, these routes keep to this core for a session (from 2.0.0-rc.92): see each one. The admin key keeps the platform-wide behaviour.

@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: cd67f59
+  commit: 3bae8fd
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -103,7 +103,7 @@ paths:
                     description: The root URL of the platform's account app (self-service account management, e.g. app-web-user-account), when the platform names one. The lib-js sign-in button uses it for its *Manage my account* link.
                   features:
                     type: object
-                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off), and `managedStorage` (`true` when the platform runs a [managed store](https://pryv.github.io/customer-resources/managed-storage/), stream ids `:_managed:...`: the store is never included unless asked for, so an export tool reads it explicitly; from the open-pryv.io release after 2.0.0-rc.95). An absent key means an older server: treat the capability as unknown.'
+                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off), and `managedStorage` (`true` when the platform runs a [managed store](https://pryv.github.io/customer-resources/managed-storage/), stream ids `:_managed:...`: the store is never included unless asked for, so an export tool reads it explicitly; from open-pryv.io 2.0.0-rc.97). An absent key means an older server: treat the capability as unknown.'
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -2375,6 +2375,8 @@ paths:
 
         A delegated personal access ([account delegation](https://pryv.github.io/guides/account-delegation/#credentials-of-the-accounts-other-accesses)) also lists all accesses, but receives `token` and `apiEndpoint` only for itself and for the accesses it created; the other accesses are returned without them.
 
+        From open-pryv.io 2.0.0-rc.98, the accesses the platform keeps for a delegation (the control and notify channels, a pending invite's capability, a delegate's token; `clientData.delegation` identifies them) are returned without `token` and `apiEndpoint` to every caller except the access itself, the account's own sign-in included. Accesses a delegate granted (apps, shares, consents) are unchanged.
+
         In v2 the returned `id`, `createdBy`, and `modifiedBy` fields use the composite reference format `<base>:<serial>` for accesses that have been updated at least once. Never-updated accesses still serialise as bare cuid (`<base>`) for full backwards-compatibility. Parse with `pryv.utils.parseAccessRef(ref)` if you need to extract the version.
 
         Called with a personal access (the account owner's, or a delegate's personal access), every access listed, deletion records (`includeDeletions`) included, carries `usage`: approximate lifetime call counts of that access, per method and summed by class (see `usage` in the [access](https://pryv.github.io/reference/#data-structure-access) structure). `usage` is absent when access tracking is off on the platform (`accessTracking.isActive`), and app and shared callers never receive it (an app reads its own counters with [Access info](https://pryv.github.io/reference/#methods-getAccessInfo)). Available from 2.0.0-rc.84.
@@ -2547,7 +2549,7 @@ paths:
 
         App callers can only fetch their own access (self) or shared accesses they directly manage; other access ids return `404 unknown-resource` to avoid info leakage.
 
-        A delegated personal access ([account delegation](https://pryv.github.io/guides/account-delegation/#credentials-of-the-accounts-other-accesses)) receives `token` and `apiEndpoint` (in `access` and in `history`) only for itself and for the accesses it created.
+        A delegated personal access ([account delegation](https://pryv.github.io/guides/account-delegation/#credentials-of-the-accounts-other-accesses)) receives `token` and `apiEndpoint` (in `access` and in `history`) only for itself and for the accesses it created. From open-pryv.io 2.0.0-rc.98, an access the platform keeps for a delegation (`clientData.delegation`: the control and notify channels, a pending invite's capability, a delegate's token) is returned without them to every caller except that access itself.
 
         A non-personal access fetching its own id gets its `clientData` with the user part (the token) of every URL in it removed, as in [access info](https://pryv.github.io/reference/#access-info), since 2.0.0-rc.90.
 
@@ -2838,7 +2840,7 @@ paths:
                   items:
                     type: object
                     description: "Described in the reference as: permission request object."
-                  description: An array of permission request objects, which are identical to stream permission objects of [accesses](https://pryv.github.io/reference/#data-structure-access) except that each stream permission object must have a `defaultName` property specifying the name the stream should be created with later if missing.
+                  description: "An array of permission request objects, which are identical to stream permission objects of [accesses](https://pryv.github.io/reference/#data-structure-access) except that each stream permission object must have a `defaultName` property specifying the name the stream should be created with later if missing. A `none` permission is the exception: it never creates a stream, so it needs no `defaultName` (one given is dropped)."
               required:
                 - requestingAppId
                 - requestedPermissions
@@ -2857,7 +2859,7 @@ paths:
                       description: "Described in the reference as: permission request object."
                     description: |-
                       Set if no matching access already exists.
-                      A updated copy of the `requestedPermissions` parameter, with the `defaultName` property of stream permissions replaced by `name` for each existing stream (set to the actual name of the item). (For missing streams the `defaultName` property is left untouched.) If streams already exist with the same name but a different `id`, `defaultName` is updated with a valid alternative proposal (in such cases the result also has an `error` property to signal the issue).
+                      A updated copy of the `requestedPermissions` parameter, with the `defaultName` property of stream permissions replaced by `name` for each existing stream (set to the actual name of the item). (For missing streams the `defaultName` property is left untouched.) If streams already exist with the same name but a different `id`, `defaultName` is updated with a valid alternative proposal (in such cases the result also has an `error` property to signal the issue). A `none` permission comes back without `defaultName`, with `name` when its stream exists, and is never given an alternative proposal.
                   mismatchingAccess:
                     allOf:
                       - $ref: "#/components/schemas/access"
@@ -6593,7 +6595,7 @@ paths:
         - Account delegation
       x-pryv-method-ids:
         - delegations.acceptAttach
-      description: "Called by an invited delegate to accept a pending delegation from the controlled account `{username}`. Idempotent: re-accepting an already active relationship returns the settled record. Requires a personal access token."
+      description: "Called by an invited delegate to accept a pending delegation from the controlled account `{username}`. Idempotent: re-accepting an already active relationship returns the settled record. Requires a personal access token; from open-pryv.io 2.0.0-rc.98 a delegate token is refused (`403 delegation-chain-not-allowed`)."
       parameters:
         - in: path
           name: username
@@ -6624,6 +6626,17 @@ paths:
                         hostSlug: pryv-me
                       status: active
                       activatedAt: 1631000500
+        "403":
+          description: |-
+            Specific errors:
+
+            - `delegation-chain-not-allowed`: From 2.0.0-rc.98: called with a delegate token. Accepting an invite needs a sign-in of the account itself (no delegation chains).
+          x-pryv-error-ids:
+            - delegation-chain-not-allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "404":
           description: |-
             Specific errors:
@@ -6846,7 +6859,7 @@ paths:
         - Account delegation
       x-pryv-method-ids:
         - delegations.createAccount
-      description: Called by a delegate to create a brand-new controlled account, active from birth, with this account as its delegate. The new account has no email and no usable password unless supplied, so it is reachable only through its delegates until someone sets real credentials. On a multi-core platform the target core defaults to the delegate's own core. Requires a personal access token.
+      description: Called by a delegate to create a brand-new controlled account, active from birth, with this account as its delegate. The new account has no email and no usable password unless supplied, so it is reachable only through its delegates until someone sets real credentials. On a multi-core platform the target core defaults to the delegate's own core. Requires a personal access token; from open-pryv.io 2.0.0-rc.98 a delegate token is refused (`403 delegation-chain-not-allowed`).
       requestBody:
         required: true
         content:
@@ -6914,6 +6927,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `delegation-chain-not-allowed`: From 2.0.0-rc.98: called with a delegate token. Creating a controlled account needs a sign-in of the account itself (no delegation chains).
+          x-pryv-error-ids:
+            - delegation-chain-not-allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "409":
           description: |-
             Specific errors:
@@ -6950,7 +6974,7 @@ paths:
       x-pryv-method-ids:
         - delegations.getToken
       description: |-
-        Called by a delegate to obtain a delegate access token for an active controlled account `{username}`. The returned token is a personal-class token over the controlled account, and its `apiEndpoint` points at the controlled account's core so the delegate's client talks to that core directly. Re-issuing while the session is alive returns the same token. Requires a personal access token.
+        Called by a delegate to obtain a delegate access token for an active controlled account `{username}`. The returned token is a personal-class token over the controlled account, and its `apiEndpoint` points at the controlled account's core so the delegate's client talks to that core directly. Re-issuing while the session is alive returns the same token. Requires a personal access token; from open-pryv.io 2.0.0-rc.98 a delegate token is refused (`403 delegation-chain-not-allowed`): a delegate token does not reach the accounts the controlled account itself manages.
 
         The token is the delegate's session on the account, shared by every client of the same delegate: a client must not call `auth/logout` with it (that ends it for the delegate's other clients too) and asks for a token again when a call answers `invalid-access-token`. From open-pryv.io 2.0.0-rc.95 a token asked for after that session ended (a logout, the idle expiry) works, on the same delegate access, and `apiEndpoint` always carries the answered token; two clients asking at once get the same live token. On 2.0.0-rc.93 and rc.94 such a token was refused by every route until the delegate was detached and attached again.
       parameters:
@@ -6981,6 +7005,17 @@ paths:
                   value:
                     token: cwyz8k2p90000356mexampletok
                     apiEndpoint: https://cwyz8k2p90000356mexampletok@childaccount.pryv.me/
+        "403":
+          description: |-
+            Specific errors:
+
+            - `delegation-chain-not-allowed`: From 2.0.0-rc.98: called with a delegate token. Getting a delegate token needs a sign-in of the account itself (no delegation chains).
+          x-pryv-error-ids:
+            - delegation-chain-not-allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "404":
           description: |-
             Specific errors:
@@ -7279,7 +7314,7 @@ components:
           description: |-
             The identifier for the stream. Automatically generated if not set when creating the stream. An id made only of lowercase letters, digits and dashes (1 to 100 characters) is kept exactly as given; any other id is **slugified** (e.g. `pas encodé de bleu!` becomes `pas-encode-de-bleu`).
 
-            A stream of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from the open-pryv.io release after 2.0.0-rc.95, where the platform runs one) has an id starting with `:_managed:` and a parent in that store (the store root is `:_managed:`); an unprefixed id with a managed parent, or a `:_managed:` id without `parentId`, is refused (`invalid-request-structure`), and a stream cannot move to or from another store.
+            A stream of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from open-pryv.io 2.0.0-rc.97, where the platform runs one) has an id starting with `:_managed:` and a parent in that store (the store root is `:_managed:`); an unprefixed id with a managed parent, or a `:_managed:` id without `parentId`, is refused (`invalid-request-structure`), and a stream cannot move to or from another store.
 
             Unique.
 
@@ -7373,7 +7408,7 @@ components:
 
             Can be changed with [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update), except on an OAuth session access (named `oauth:<clientId>`).
 
-            Names starting with `platform:` (any letter case) are reserved to the platform accesses of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from the open-pryv.io release after 2.0.0-rc.95): any other creator or update is refused (`403 forbidden`), and the server prefixes the name of an access a platform access creates.
+            Names starting with `platform:` (any letter case) are reserved to the platform accesses of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (from open-pryv.io 2.0.0-rc.97): any other creator or update is refused (`403 forbidden`), and the server prefixes the name of an access a platform access creates.
 
             Unique per type and device.
         deviceName:
@@ -7398,7 +7433,7 @@ components:
 
                   `*` does not cover the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams): a permission on it names its streams, or the store root `:_managed:`, explicitly. The holder's personal access and every access it creates hold at most what the platform's managed-store policy gives.
 
-                  A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored.
+                  A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored. A `none` permission never creates nor untrashes its stream, with or without `defaultName`.
               tag:
                 anyOf:
                   - $ref: "#/components/schemas/identifier"
@@ -7409,7 +7444,7 @@ components:
 
                   `*` does not cover the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams): a permission on it names its streams, or the store root `:_managed:`, explicitly. The holder's personal access and every access it creates hold at most what the platform's managed-store policy gives.
 
-                  A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored.
+                  A stream permission may name a stream that does not exist yet: it is stored as given and applies once a stream with that id is created. To have the stream created along with the permission, add a `defaultName` (the name to give it); [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) and [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) called with a personal access then create it (at the root of its store) or untrash it, and `defaultName` is not stored. A `none` permission never creates nor untrashes its stream, with or without `defaultName`.
               level:
                 type: string
                 enum:
@@ -7417,11 +7452,14 @@ components:
                   - contribute
                   - manage
                   - create-only
+                  - none
                 description: |-
                   Used only with `streamId` or `tag` permissions.
                   The level of access to the stream. With `contribute`, one can see and manipulate events for the stream/tag (and child streams for stream permissions); with `manage`, one can in addition create, modify and delete child streams.
 
                   The `create-only` level - only available for stream-based permissions - allows to read the stream and create events on it and its children.
+
+                  The `none` level withholds the stream and its children from an access whose other permissions would cover them (`*` or a parent stream).
               feature:
                 type: string
                 enum:
@@ -7940,7 +7978,7 @@ components:
         - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
-        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, account transfers without account delegation, shared secrets).
+        - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
         - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
