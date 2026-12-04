@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 4ffc5cc
+  commit: 9ea7ba6
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -1271,8 +1271,9 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-operation`: The referenced stream is in the trash, and we prevent the recording of new events into trashed streams. Also answered for an event in an [account stream](https://pryv.github.io/customer-resources/system-streams/) that breaks its rules: the event names more than one account stream, or another stream next to it; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)).
+            - `invalid-operation`: The referenced stream is in the trash, and we prevent the recording of new events into trashed streams. Also answered for an event in an [account stream](https://pryv.github.io/customer-resources/system-streams/) that breaks its rules: the event names more than one account stream, or another stream next to it; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)). From 2.0.0-rc.100, also for more files than one event may carry (`data.maxAttachments`, 100 by default).
             - `invalid-event-type`: The type starts with `series:` but is not a known High-Frequency series type (`data.type`): free types cannot use that prefix.
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: a field is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas). `data.field` names it (`content`, `clientData`, `description`) and `data.maxBytes` gives the limit.
 
             Or (hfs.create): Specific errors:
 
@@ -1281,6 +1282,18 @@ paths:
           x-pryv-error-ids:
             - invalid-operation
             - invalid-event-type
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `quota-exceeded`: From 2.0.0-rc.100: the account reached its quota of events, or its quota of attached bytes when the request carries files (`data: { quota, limit }`). What ends a relationship passes, see [Account quotas](https://pryv.github.io/customer-resources/rate-limiting/#account-quotas).
+          x-pryv-error-ids:
+            - quota-exceeded
           content:
             application/json:
               schema:
@@ -1298,7 +1311,10 @@ paths:
         - Events
       x-pryv-method-ids:
         - events.getOne
-      description: Fetches a specific event. This request is mostly used to fetch an event's version history, allowing to review all the modifications to an event's data.
+      description: |-
+        Fetches a specific event. This request is mostly used to fetch an event's version history, allowing to review all the modifications to an event's data.
+
+        **A deleted event** (a deletion record, no streams kept) is answered `{ id, deleted }` (with `includeHistory`, `{ id, modified }` and its history) to an access that reads the whole store: the personal access, or an access reading `*`. From open-pryv.io 2.0.0-rc.100 (**behaviour change**) any other access gets `404 unknown-resource` for it, as [get events](https://pryv.github.io/reference/#get-events) leaves deletion records out of `includeDeletions` for such an access; before, any token of the account got the record. An event the access cannot read is still answered `403 forbidden` (event ids are random, so this tells nothing).
       parameters:
         - in: path
           name: id
@@ -1374,6 +1390,28 @@ paths:
                         createdBy: c000000000000000000000001
                         modified: 1735689600
                         modifiedBy: c000000000000000000000001
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The event exists and the access cannot read it.
+          x-pryv-error-ids:
+            - forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "404":
+          description: |-
+            Specific errors:
+
+            - `unknown-resource`: No event with this id, or (from open-pryv.io 2.0.0-rc.100) a deleted event and an access that does not read the whole store.
+          x-pryv-error-ids:
+            - unknown-resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -1455,6 +1493,7 @@ paths:
 
             - `invalid-operation`: The update turns a normal event into a High-Frequency series event or the reverse, or breaks the rules of an [account stream](https://pryv.github.io/customer-resources/system-streams/): the event would be in more than one account stream, or in another stream next to it; it would move from one account stream to another; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)).
             - `invalid-event-type`: The new type starts with `series:` but is not a known High-Frequency series type (`data.type`): free types cannot use that prefix.
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: a field is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas). `data.field` names it (`content`, `clientData`, `description`) and `data.maxBytes` gives the limit. Judged on what would be stored (the merged `clientData`), and refused only when the update makes the field larger: an event already over the limit stays updatable.
 
             Or (hfs.update): Specific errors:
 
@@ -1462,6 +1501,18 @@ paths:
           x-pryv-error-ids:
             - invalid-operation
             - invalid-event-type
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `quota-exceeded`: From 2.0.0-rc.100: the update attaches files past the quota of attached bytes; or, while the account is above its quota of events, it turns an event that ends a relationship into another one (another type, other streams, another content, a larger size). `data: { quota, limit }`.
+          x-pryv-error-ids:
+            - quota-exceeded
           content:
             application/json:
               schema:
@@ -1509,6 +1560,28 @@ paths:
                     description: The updated event.
                   meta:
                     $ref: "#/components/schemas/meta"
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-operation`: From 2.0.0-rc.100: the event would carry more files than one event may (`data.maxAttachments`, 100 by default, `limits.events.maxAttachments`).
+          x-pryv-error-ids:
+            - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `quota-exceeded`: From 2.0.0-rc.100: the account reached its quota of attached bytes (`data: { quota: 'attachmentBytes', limit }`).
+          x-pryv-error-ids:
+            - quota-exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -2187,8 +2260,10 @@ paths:
             Specific errors:
 
             - `invalid-item-id`: The specified id is invalid: a reserved word such as `null` or `..`, or (since 2.0.0-rc.85) a path-style id (`:_cmc:…`, kept as given) holding whitespace or a control character.
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: `clientData` is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas) (64 KiB by default). `data: { field: 'clientData', maxBytes }`.
           x-pryv-error-ids:
             - invalid-item-id
+            - invalid-parameters-format
           content:
             application/json:
               schema:
@@ -2266,6 +2341,17 @@ paths:
                       parentId: null
                       created: 1672575696
                       createdBy: c000000000000000000000000
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: `clientData` is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas) (64 KiB by default) once merged, and larger than what is stored. `data: { field: 'clientData', maxBytes }`.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "409":
           description: |-
             Specific errors:
@@ -2511,6 +2597,8 @@ paths:
 
             - `invalid-item-id`: The specified token is invalid (e.g. it's a reserved word such as `null`).
             - `invalid-parameters-format`: Among other format errors: a feature permission whose `feature` is not one of the known names (see [access](https://pryv.github.io/reference/#data-structure-access)). The message names the entry and the known names; `data.feature` and `data.knownFeatures` give them too. Since 2.0.0-rc.90.
+
+            From 2.0.0-rc.100, also for more `permissions` entries than one access may hold (`data: { field: 'permissions', maxItems }`, 1000 by default) and for a `clientData` over its size limit (`data: { field: 'clientData', maxBytes }`, 64 KiB by default): see [Stored sizes and account quotas](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas).
             - `invalid-operation`: With `randomAlias`: the account already holds `accesses.maxAliasesPerAccount` aliases (`data: { maxAliasesPerAccount }`). Delete the accesses the account no longer uses (an expired access keeps its alias until it is deleted), or create the access without `randomAlias`. No alias is reserved by a refused request.
 
             Also answered for a permission on an [account stream](https://pryv.github.io/customer-resources/system-streams/) that the access cannot hold (`data.param` names the stream id): an unknown account stream, a hidden account stream, a level other than `read` or `none` on an account field or on the account root stream.
@@ -2520,6 +2608,17 @@ paths:
             - invalid-item-id
             - invalid-parameters-format
             - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `quota-exceeded`: From 2.0.0-rc.100: the account reached its quota of app and shared accesses (`data: { quota: 'accesses', limit }`). Expired accesses count until they are deleted. See [Account quotas](https://pryv.github.io/customer-resources/rate-limiting/#account-quotas).
+          x-pryv-error-ids:
+            - quota-exceeded
           content:
             application/json:
               schema:
@@ -2551,7 +2650,7 @@ paths:
 
         A delegated personal access ([account delegation](https://pryv.github.io/guides/account-delegation/#credentials-of-the-accounts-other-accesses)) receives `token` and `apiEndpoint` (in `access` and in `history`) only for itself and for the accesses it created. From open-pryv.io 2.0.0-rc.98, an access the platform keeps for a delegation (`clientData.delegation`: the control and notify channels, a pending invite's capability, a delegate's token) is returned without them to every caller except that access itself.
 
-        A non-personal access fetching its own id gets its `clientData` with the user part (the token) of every URL in it removed, as in [access info](https://pryv.github.io/reference/#access-info), since 2.0.0-rc.90.
+        A non-personal access fetching its own id gets its `clientData` with the user part (the token) of every URL in it removed, as in [access info](https://pryv.github.io/reference/#access-info), since 2.0.0-rc.90. From open-pryv.io 2.0.0-rc.100 the same applies to the rows of its `history` (before, they kept the credentials another account stamped in URLs there, such as a consent counterparty's endpoints), as already to an older serial.
 
         Called with a personal access (the account owner's, or a delegate's personal access), the current head carries `usage`: approximate lifetime call counts of that access, per method and summed by class (see `usage` in the [access](https://pryv.github.io/reference/#data-structure-access) structure). An older version (a composite id with an earlier serial) and the `history` snapshots carry none. `usage` is absent when access tracking is off on the platform, and app and shared callers never receive it. Available from 2.0.0-rc.84.
       parameters:
@@ -2708,7 +2807,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-parameters-format`: Among other format errors: `permissions` adds a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). An unknown name the access already holds may stay, so permissions read from the access can be written back.
+            - `invalid-parameters-format`: Among other format errors: `permissions` adds a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). An unknown name the access already holds may stay, so permissions read from the access can be written back. From 2.0.0-rc.100, also for more `permissions` entries or a larger `clientData` (as merged) than allowed, as for create access; an access already over a limit is refused only what makes it larger.
             - `invalid-operation`: Chain rule violation. `data.offendingChildren` lists shared accesses that would be orphaned by a narrowing; `data.parentExpires` / `data.requestedExpires` are set for expiry-chain rejections. Also answered for a permission on an [account stream](https://pryv.github.io/customer-resources/system-streams/) that the access cannot hold, and for a permission named like an account field without its prefix (`account-field-name-collision`), as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create).
           x-pryv-error-ids:
             - invalid-parameters-format
@@ -2743,7 +2842,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `stale-resource`: The provided composite `{id}` does not match the current head's serial. Refetch via `accesses.getOne` and retry.
+            - `stale-resource`: The provided composite `{id}` does not match the current head's serial. Refetch via `accesses.getOne` and retry. From 2.0.0-rc.100 also when another update of the access was written at the same time (a CMC scope update included): the second one is refused and nothing of it is written, where both could be written under one serial before.
           x-pryv-error-ids:
             - stale-resource
           content:
@@ -2874,7 +2973,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-parameters-format`: Among other format errors: a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). Since 2.0.0-rc.90.
+            - `invalid-parameters-format`: Among other format errors: a feature permission whose `feature` is not one of the known names, as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create). Since 2.0.0-rc.90. From 2.0.0-rc.100, also for more `requestedPermissions` entries than one access may hold (`data.maxItems`, 1000 by default).
             - `invalid-operation`: A requested `streamId` is the name of an account field without its prefix and no stream with that id exists (`account-field-name-collision`, `data.param` and `data.accountStreamId` as for [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create)). Reported here, before the consent screen, since 2.0.0-rc.90.
           x-pryv-error-ids:
             - invalid-parameters-format
@@ -3897,7 +3996,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-parameters-format`: A field other than `url` and `scopes` is sent, or the `url` is not accepted (not `http(s)`, with credentials, or too long).
+            - `invalid-parameters-format`: A field other than `url` and `scopes` is sent, or the `url` is not accepted (not `http(s)`, with credentials, or too long). From open-pryv.io 2.0.0-rc.100 also a scope the access may not hold: an invalid `content` or `clientData` condition (as [get events](https://pryv.github.io/reference/#get-events) refuses it; it answered 500), or a CMC or account-delegation internal stream (see [webhook](https://pryv.github.io/reference/#data-structure-webhook) `scopes`).
           x-pryv-error-ids:
             - invalid-parameters-format
           content:
@@ -3982,6 +4081,10 @@ paths:
         Modifies the webhook. You can only modify webhooks with the access that was used to create them, unless you are using a personal token.
         Updating the `state` to `active` resets the `currentRetries` counter.
         Refused (`403 forbidden`) for an access carrying the feature permission `webhooks: forbidden`. A webhook owned by such an access does not fire: it is set `inactive` when it next would.
+
+        **A delegate's personal access** ([account delegation](https://pryv.github.io/guides/account-delegation/#webhooks-of-the-controlled-account)) may update only the webhooks it created (those of the accesses it created), from open-pryv.io 2.0.0-rc.100 (**behaviour change**): on the owner's webhooks it gets `403 forbidden`. The account owner's own personal access is unchanged.
+
+        From open-pryv.io 2.0.0-rc.100 a refusal of the new `scopes` is answered as such (`400`, as for [create webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-create)); before, any error there was answered `500`.
       parameters:
         - in: path
           name: id
@@ -4044,6 +4147,28 @@ paths:
                           timestamp: 1735689515
                         - status: 404
                           timestamp: 1735689510
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: A `scopes` entry is refused: malformed, more than the platform's limit, an invalid `content` or `clientData` condition, or a CMC or account-delegation internal stream (the last two from open-pryv.io 2.0.0-rc.100).
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The webhook was not created by this access (and the access is not personal), the access carries `webhooks: forbidden`, or (from open-pryv.io 2.0.0-rc.100) a delegate's personal access did not create the webhook.
+          x-pryv-error-ids:
+            - forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "409":
           description: |-
             Specific errors:
@@ -4067,7 +4192,7 @@ paths:
         - Webhooks
       x-pryv-method-ids:
         - webhooks.delete
-      description: Deletes the specified webhook. You can only delete webhooks with the access that was used to create them, unless you are using a personal token.
+      description: "Deletes the specified webhook. You can only delete webhooks with the access that was used to create them, unless you are using a personal token. From open-pryv.io 2.0.0-rc.100 a delegate's personal access deletes only the webhooks it created (those of the accesses it created): `403 forbidden` on the owner's, as for [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update)."
       parameters:
         - in: path
           name: id
@@ -4111,7 +4236,7 @@ paths:
       description: |-
         Replaces the webhook's signing secret and returns the new one. The replacement is immediate, with no overlap: the next call of the webhook is signed with the new secret only, so the receiver should accept both secrets while it switches. A webhook created before signed calls were introduced has no secret (`signed: false`); this method gives it its first one.
 
-        The same access rules as [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) apply: only the access that created the webhook, or a personal access. Also refused to an account delegate that may not read the webhook's URL in full.
+        The same access rules as [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) apply: only the access that created the webhook, or a personal access; a delegate's personal access only on a webhook it created (one of the accesses it created).
       parameters:
         - in: path
           name: id
@@ -4201,7 +4326,7 @@ paths:
 
         The call follows the same rules as the webhook's own calls (destination checked, no redirect followed, platform timeout) and, for a webhook with a secret, carries the same `Pryv-Signature` header. Whatever the reason of a failure, the answer is the same error.
 
-        Refused (`403 forbidden`) for an access carrying the feature permission `webhooks: forbidden`.
+        Refused (`403 forbidden`) for an access carrying the feature permission `webhooks: forbidden`, and (from open-pryv.io 2.0.0-rc.100) to a delegate's personal access on a webhook it did not create, as for [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update).
       parameters:
         - in: path
           name: id
@@ -4767,6 +4892,17 @@ paths:
                     profile:
                       setting1: new value
                       setting3: 123
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: the profile set, once merged, is over its size limit (64 KiB of JSON by default) and larger than what is stored. `data: { field: 'update', maxBytes }`.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -4838,6 +4974,17 @@ paths:
                     description: The updated public profile set.
                   meta:
                     $ref: "#/components/schemas/meta"
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: the profile set, once merged, is over its size limit (64 KiB of JSON by default) and larger than what is stored. `data: { field: 'update', maxBytes }`.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -4897,6 +5044,17 @@ paths:
                     description: The updated private profile set.
                   meta:
                     $ref: "#/components/schemas/meta"
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: the profile set, once merged, is over its size limit (64 KiB of JSON by default) and larger than what is stored. `data: { field: 'update', maxBytes }`.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -4997,6 +5155,17 @@ paths:
             - `invalid-operation`: The update names an account field that is not editable (`data.field`), or an `emails` operation is refused (`data.email`; see the [email verification guide](https://pryv.github.io/guides/email-verification/)).
           x-pryv-error-ids:
             - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "429":
+          description: |-
+            Specific errors:
+
+            - `too-many-requests`: From open-pryv.io 2.0.0-rc.100: the changes of which address is primary run one after the other on an account (`email`, the `emails` operations `setPrimary` and `remove`, and `add` or `resend` on an account whose emails record is being created). One that waits more than 10 seconds for another, or whose turn ends before it writes, is refused, with `Retry-After: 5`. The `emails` operations of one call are applied in order: those before the refused one stay applied (an `add` and its mail). Send the rest again.
+          x-pryv-error-ids:
+            - too-many-requests
           content:
             application/json:
               schema:
@@ -5268,6 +5437,11 @@ paths:
         The caller never sends the record id. It sends a blinded value, `HMAC(K_namespace, recordId)`, computed with its own namespace key, which never reaches the platform. An id belongs to at most one account on the whole platform, and an account holds at most one id per namespace: to change it, use [replace an external id](https://pryv.github.io/reference/#methods-account-account-externalIds.replace).
 
         Claims are within a budget per client address (an IPv4 address, or the /64 of an IPv6 address), kept by each core and shared with the [external id lookup](https://pryv.github.io/reference-system/#get-core-holding-an-external-id): at most 10 lookups or refused claims in a one-minute window opened by the first. A refused claim (`409`) counts, a successful one does not. An address over the budget is refused before the claim runs.
+
+        From open-pryv.io 2.0.0-rc.100 (**behaviour change**) the refusals count whatever the transport (HTTP, a [batch call](https://pryv.github.io/reference/#call-batch), socket.io; before, on the HTTP route only), and also per account: at most 10 refused claims a minute per account, past which its claims are refused `429` the same way. Two consequences to plan for:
+
+        - **A shared address.** Users behind one NAT, or a bridge server claiming for many accounts, share the address budget: ten lookups or refusals from that address refuse every claim from it, successful ones included, for up to a minute. Retry after `Retry-After`.
+        - **A concurrent burst.** Claims sent at the same time each pass the check before any refusal is counted, so a burst can exceed 10 by its concurrency.
       x-pryv-trusted-only: true
       requestBody:
         required: true
@@ -5360,7 +5534,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `too-many-attempts`: More than 10 lookups or refused claims within one minute from this client address on this core. The claim is not run. Retry after the `Retry-After` header (seconds), also given as `error.data.retryAfterSeconds`.
+            - `too-many-attempts`: More than 10 lookups or refused claims within one minute from this client address on this core, or (from open-pryv.io 2.0.0-rc.100) more than 10 refused claims within one minute for this account. The claim is not run. Retry after the `Retry-After` header (seconds), also given as `error.data.retryAfterSeconds`.
           x-pryv-error-ids:
             - too-many-attempts
           content:
@@ -5429,7 +5603,7 @@ paths:
       description: |-
         Replaces the account's id in the namespace with a new one: the new id is linked, then the old one is released. Requires a personal access token. When the account holds nothing in the namespace, it behaves as [claim an external id](https://pryv.github.io/reference/#methods-account-account-externalIds.claim); when it already holds that exact value, nothing changes.
 
-        Within the same per-address budget as the claim: a refused replace (`409`) counts.
+        Within the same budgets as the claim (per address and, from open-pryv.io 2.0.0-rc.100, per account, whatever the transport): a refused replace (`409`) counts.
       x-pryv-trusted-only: true
       parameters:
         - in: path
@@ -5511,7 +5685,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `too-many-attempts`: More than 10 lookups or refused claims within one minute from this client address on this core. Retry after the `Retry-After` header (seconds).
+            - `too-many-attempts`: More than 10 lookups or refused claims within one minute from this client address on this core, or (from open-pryv.io 2.0.0-rc.100) more than 10 refused claims within one minute for this account. Retry after the `Retry-After` header (seconds).
           x-pryv-error-ids:
             - too-many-attempts
           content:
@@ -6617,7 +6791,7 @@ paths:
                     description: The address now verified.
                   primary:
                     type: boolean
-                    description: "From open-pryv.io 2.0.0-rc.99: `true` when the account had no primary email and the address became it; absent otherwise."
+                    description: "From open-pryv.io 2.0.0-rc.99: `true` when the account had no primary email and the address became it; absent otherwise. From 2.0.0-rc.100, also absent when another change of the account's primary address ran meanwhile and the wait for it ended: the address is proved, and the account can make it primary itself (`emails.setPrimary`)."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6642,7 +6816,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-access-token`: The token or code is unknown, expired, already used, spent by wrong tries or belongs to another account: one answer for all of them, with no detail (`The verification code is invalid or expired.` for a code). Offer to send a new email. A code presented while a wrong try on it is still being counted is refused once: retry.
+            - `invalid-access-token`: The token or code is unknown, expired, already used, spent by wrong tries or belongs to another account: one answer for all of them, with no detail (`The verification code is invalid or expired.` for a code). Offer to send a new email. A code presented while a wrong try on it is still being counted is refused once: retry. From open-pryv.io 2.0.0-rc.100 this is also the answer (never `429`) when the address was removed first by a change running at the same moment, or when the proof could not get its turn behind another change of the account's emails: the link can be opened again; a code is spent, so use the link of the same mail or ask for a new one.
           x-pryv-error-ids:
             - invalid-access-token
           content:
@@ -7308,6 +7482,8 @@ paths:
           description: |-
             The ids of the consent grants (cross-account messaging data grants) the delegate gave for this account that the account owner keeps. Over HTTP, repeat the query parameter: `?keepAccessIds=<id>&keepAccessIds=<id>`. Nothing is kept by default.
 
+            From open-pryv.io 2.0.0-rc.100 each id must be the grant's current one, as [get accesses](https://pryv.github.io/reference/#methods-accesses-accesses-get) returns it: with its serial (`<base>:<serial>`) once the grant was updated, bare only when it never was. A grant updated while the call runs is not kept.
+
             A kept grant becomes the account owner's own consent: its delegation lineage (`clientData.delegation`) is removed, `access-info` no longer reports a delegation, the requester is told nothing, and its accept event records `content.ownerConfirmedAt` (seconds). A grant not kept is deleted, its requester receives `consent/revoke-cmc`, and its accept event records `content.withdrawal = { at, by: 'delegation-detach', relId }` (the same server-owned record the other ways of ending a consent write, see [Revoking](https://pryv.github.io/guides/cross-account-messaging/#revoking)). The other accesses granted through the delegation are deleted whatever this list holds.
           style: form
           explode: true
@@ -7328,7 +7504,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-invalid-keep-list`: `keepAccessIds` is not an array of ids, or one of its ids is not a consent grant given through the relationship being removed. Nothing is written; `error.data.accessId` names the first id refused.
+            - `delegation-invalid-keep-list`: `keepAccessIds` is not an array of ids, or one of its ids is not a consent grant given through the relationship being removed, or (from 2.0.0-rc.100) is not the current id of one. Nothing is written; `error.data.accessId` names the first id refused, with `error.data.currentSerial` when the id is outdated: read the grants again. An empty list is never refused for this.
           x-pryv-error-ids:
             - delegation-invalid-keep-list
           content:
@@ -7456,7 +7632,10 @@ components:
           type: string
           description: The type of the event. See the [event type directory](https://pryv.github.io/event-types/#directory) for a list of standard types.
         content:
-          description: The `type`-specific content of the event, if any.
+          description: |-
+            The `type`-specific content of the event, if any.
+
+            From open-pryv.io 2.0.0-rc.100 at most 10 MiB by default (the UTF-8 bytes of its JSON; `limits.events.maxContentBytes`, see [Stored sizes and account quotas](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas)). Pictures and other media belong in attachments, not in `content` as base64, which makes them 4/3 of their size.
         tags:
           type: array
           items:
@@ -7842,6 +8021,10 @@ components:
               type: number
               description: Bytes used by attached files.
           description: "The storage size used by the user account, as last computed: the core computes it in the background, about 15 minutes after it starts and then periodically (daily by default), so it does not reflect the most recent changes. Before 2.0.0-rc.84, both figures stayed at `0` unless the platform operator scheduled that computation."
+        quotas:
+          type: object
+          readOnly: true
+          description: "From open-pryv.io 2.0.0-rc.100, when the platform sets at least one [account quota](https://pryv.github.io/customer-resources/rate-limiting/#account-quotas): one entry per quota set, `events`, `attachmentBytes`, `accesses`, each `{ limit, used }`. `used` is counted up to one above the limit for `events` and `accesses`: `limit + 1` means above it. The field is absent when no quota is set, and when a figure cannot be counted."
       title: Account information
       description: User account information.
     external-id:
@@ -7994,6 +8177,10 @@ components:
             ```
 
             `scopes` is alterable: include it in an [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) call to change the subscriptions of an existing webhook.
+
+            **Streams a scope cannot name** (from open-pryv.io 2.0.0-rc.100, **behaviour change**): the internal streams of cross-account messaging and account delegation (`:_cmc:_internal…`, `:_delegation:_internal…`), as a bare id, `streamId`, `any` or `all`, with or without the do-not-expand marker `!`. [Get events](https://pryv.github.io/reference/#get-events) never returns those records, and a scope's match told about them. Refused `400 invalid-parameters-format` on create and update. A stored scope naming one is dropped at the webhook's next rescope (below); a webhook left without scopes is set `inactive`.
+
+            **Rescope.** The scopes are resolved again after a stream is created, moved, trashed or deleted, and after the webhook's access changes. From open-pryv.io 2.0.0-rc.100 only a scope the access is refused (an error answer below 500) is dropped there; any other failure (storage, an unexpected error) is logged and the stored scopes are kept. Before, it dropped the scope for good and could set the webhook `inactive`.
         created:
           allOf:
             - $ref: "#/components/schemas/timestamp"
@@ -8196,10 +8383,11 @@ components:
         Usual errors, possible on any call:
 
         - `invalid-request-structure` (400): The request's structure is not that expected; for example: invalid JSON syntax, unexpected multipart structure when uploading file attachments.
-        - `invalid-parameters-format` (400): The request's parameters do not follow the expected format. The error's `data` contains an array of validation errors.
+        - `invalid-parameters-format` (400): The request's parameters do not follow the expected format. The error's `data` contains an array of validation errors. From open-pryv.io 2.0.0-rc.100 it is also the answer to a stored field over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas): `data` is then an object naming it, with `data.field` and `data.maxBytes` (or `data.maxItems`).
         - `unknown-referenced-resource` (400): One or more referenced resource(s) can't be found. The error's `data.{method-parameter-key}` (e.g. `data.streamId`) contains the unknown reference(s).
         - `invalid-access-token` (401): The access token is missing or invalid.
         - `forbidden` (403): The given access token does not grant permission for this operation. See [accesses](https://pryv.github.io/reference/#data-structure-access) for more details about accesses and permissions.
+        - `quota-exceeded` (403): From open-pryv.io 2.0.0-rc.100: the account reached one of the quotas its platform sets. `data.quota` is `events`, `attachmentBytes` or `accesses`, `data.limit` the value set. It is not a missing permission: retrying or asking for more permissions does not help; something must be deleted, or the operator asked. Only creations get it (an event, an attached file, an access, and an event turned into another one while the account is above its quota); reads, updates, deletions and sign-ins keep working. See [Stored sizes and account quotas](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas).
         - `unknown-resource` (404): The resource can't be found.
         - `removed-method` (410): The resource or method has been removed from the API.
         - `too-many-results` (413): The `events.get` method in batch or websocket call yielded too many results. Call the API method directly, narrow the request scope or page the request.
@@ -8227,6 +8415,7 @@ components:
         - unknown-referenced-resource
         - invalid-access-token
         - forbidden
+        - quota-exceeded
         - unknown-resource
         - removed-method
         - too-many-results

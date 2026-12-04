@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 4ffc5cc
+  commit: 9ea7ba6
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -535,7 +535,7 @@ paths:
                     enum:
                       - mail
                       - audit-only
-                    description: "`mail` when the mail to the account was sent, `audit-only` when only its audit trail records the release: mail not configured, the notice switched off, the account has no email address, or the send failed."
+                    description: "`mail` when the mail to the account was sent, `audit-only` when only its audit trail records the release: mail not configured, the notice switched off, the account has no email address, the send failed, or (from open-pryv.io 2.0.0-rc.100) its stored address is held by another account now (an account restored from an older backup), as for the password reset and the MFA change notice."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -1928,7 +1928,10 @@ paths:
                 properties:
                   reserved:
                     type: boolean
-                    description: "`true` if registration would refuse the username: an account holds it (as its username or a former one), or the platform answers that name itself (reserved names, DNS records). `false` otherwise."
+                    description: |-
+                      `true` if registration would refuse the username: an account holds it (as its username or a former one), or the platform answers that name itself (reserved names, DNS records). `false` otherwise.
+
+                      From open-pryv.io 2.0.0-rc.100 the reserved names include the first segment of every account route: `access-info`, `accesses`, `delegations`, `events`, `oauth-apps`, `oauth-publisher`, `shared-secrets`, `streams`, `webhooks` joined `account`, `profile` and the others. An existing account of such a name keeps working by path (`https://{hostname}/events/events`) and restores from a backup; on its own host (`https://events.<domain>/events`) that path is read as the account's root.
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -2262,7 +2265,10 @@ paths:
         - Users
       x-pryv-method-ids:
         - cores.get
-      description: Get the core of a Pryv.io account according to the given username or email. You must provide **only** one of them.
+      description: |-
+        Get the core of a Pryv.io account according to the given username or email. You must provide **only** one of them.
+
+        **By email the answer is a core URL only**, never an API endpoint naming the account (from open-pryv.io 2.0.0-rc.100, **behaviour change**): on a multi-core platform the core of the account holding the address, otherwise this core's own URL, for a known address as for an unknown one. Before, a single core answered the account's API endpoint (holding its username) in cleartext mode, and `404` for a known address in hashed mode. To learn the username, use [get username from email](https://pryv.github.io/reference-system/#get-username-from-email). By email the lookup is counted with the other public email lookups (30 a minute per client address, then `429`). Lookups by username are unchanged.
       x-pryv-server: register
       parameters:
         - in: query
@@ -2277,7 +2283,7 @@ paths:
           schema:
             type: string
           description: |-
-            The email to look for. When using the email parameter, you will always get a core returned, even if no such email is registered.
+            The email to look for. When using the email parameter, you will always get a core URL returned, even if no such email is registered.
             This is meant to prevent email discovery.
       responses:
         "200":
@@ -2317,7 +2323,7 @@ paths:
 
         It is a `POST` so the blinded value never appears in a URL. An unknown namespace and an id nobody claimed give the same answer, `404 unknown-resource`.
 
-        Every lookup counts toward a budget per client address (an IPv4 address, or the /64 of an IPv6 address), kept by each core and shared with the refused claims of [claim an external id](https://pryv.github.io/reference/#claim-an-external-id): at most 10 in a one-minute window opened by the first. Past it the lookup is refused with `429 too-many-attempts` until the window ends. The address is read through `http.trustedProxies`.
+        Every lookup counts toward a budget per client address (an IPv4 address, or the /64 of an IPv6 address), kept by each core and shared with the refused claims of [claim an external id](https://pryv.github.io/reference/#claim-an-external-id): at most 10 in a one-minute window opened by the first. Past it the lookup is refused with `429 too-many-attempts` until the window ends. The address is read through `http.trustedProxies`. Users behind one NAT, or a bridge server, share that budget with their claims (see [claim an external id](https://pryv.github.io/reference/#claim-an-external-id)). From open-pryv.io 2.0.0-rc.100 the method (`auth.extIdCores`) is refused inside a batch call or over socket.io (`invalid-operation`), as the email lookups are: through them the budget did not apply.
       x-pryv-server: register
       requestBody:
         required: true
@@ -3058,10 +3064,11 @@ components:
         Usual errors, possible on any call:
 
         - `invalid-request-structure` (400): The request's structure is not that expected; for example: invalid JSON syntax, unexpected multipart structure when uploading file attachments.
-        - `invalid-parameters-format` (400): The request's parameters do not follow the expected format. The error's `data` contains an array of validation errors.
+        - `invalid-parameters-format` (400): The request's parameters do not follow the expected format. The error's `data` contains an array of validation errors. From open-pryv.io 2.0.0-rc.100 it is also the answer to a stored field over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas): `data` is then an object naming it, with `data.field` and `data.maxBytes` (or `data.maxItems`).
         - `unknown-referenced-resource` (400): One or more referenced resource(s) can't be found. The error's `data.{method-parameter-key}` (e.g. `data.streamId`) contains the unknown reference(s).
         - `invalid-access-token` (401): The access token is missing or invalid.
         - `forbidden` (403): The given access token does not grant permission for this operation. See [accesses](https://pryv.github.io/reference-system/#data-structure-access) for more details about accesses and permissions.
+        - `quota-exceeded` (403): From open-pryv.io 2.0.0-rc.100: the account reached one of the quotas its platform sets. `data.quota` is `events`, `attachmentBytes` or `accesses`, `data.limit` the value set. It is not a missing permission: retrying or asking for more permissions does not help; something must be deleted, or the operator asked. Only creations get it (an event, an attached file, an access, and an event turned into another one while the account is above its quota); reads, updates, deletions and sign-ins keep working. See [Stored sizes and account quotas](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas).
         - `unknown-resource` (404): The resource can't be found.
         - `removed-method` (410): The resource or method has been removed from the API.
         - `too-many-results` (413): The `events.get` method in batch or websocket call yielded too many results. Call the API method directly, narrow the request scope or page the request.
@@ -3089,6 +3096,7 @@ components:
         - unknown-referenced-resource
         - invalid-access-token
         - forbidden
+        - quota-exceeded
         - unknown-resource
         - removed-method
         - too-many-results

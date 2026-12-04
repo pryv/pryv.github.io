@@ -149,7 +149,7 @@ Parameters: fromTime, toTime, streams, tags, types, content, clientData, running
 
 ### Get one event
 `GET /events/{id}`
-Fetches a specific event. This request is mostly used to fetch an event's version history, allowing to review all the modifications to an event's data.
+Fetches a specific event. This request is mostly used to fetch an event's version history, allowing to review all the modifications to an event's data. **A deleted event** (a deletion record, no streams kept) is answered `{ id, deleted }` (
 Parameters: includeHistory
 
 ### Create event
@@ -352,7 +352,7 @@ Parameters: id, update
 
 ### Delete webhook
 `DELETE /webhooks/{id}`
-Deletes the specified webhook. You can only delete webhooks with the access that was used to create them, unless you are using a personal token.
+Deletes the specified webhook. You can only delete webhooks with the access that was used to create them, unless you are using a personal token. From open-pryv.io 2.0.0-rc.100 a delegate's personal access deletes only the webhooks it create
 Parameters: id
 
 ### Rotate webhook secret
@@ -794,7 +794,7 @@ Parameters: email
 
 ### Get core
 `GET /cores`
-Get the core of a Pryv.io account according to the given username or email. You must provide **only** one of them.
+Get the core of a Pryv.io account according to the given username or email. You must provide **only** one of them. **By email the answer is a core URL only**, never an API endpoint naming the account (from open-pryv.io 2.0.0-rc.100, **behav
 Parameters: username, email
 
 ### Get core holding an external id
@@ -982,6 +982,11 @@ Parameters: key, value, ifRev, validateOnly
 `DELETE /system/admin/platform-config/{key}`
 Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor and, from 2.0.0-rc.99, `config:security`
 Parameters: key, ifRev
+
+## Seed the platform configuration from a core's files
+`POST /system/admin/platform-config/seed`
+From open-pryv.io 2.0.0-rc.100. Copies the local values of the named keys on the core that answers (its files, environment and command line) into the platform store, for each key that has no row yet: the API form of `node bin/platform-confi
+Parameters: keys
 
 # OAuth app review
 From open-pryv.io 2.0.0-rc.92. The review acts of `bin/oauth-client.js` and the decisions about app publishers, over HTTP. None asks for a second factor; none is break-glass. These permissions come only from grants at scope `platform` or `r
@@ -1192,7 +1197,7 @@ Resolves an access id to its owning user and metadata (used for breach scoping).
 Parameters: accessId
 
 # Mail templates
-Manage the in-core email templates stored in the platform database. The CLI complement is `bin/mail.js`.
+Manage the in-core email templates stored in the platform database. The CLI complement is `bin/mail.js` (`templates validate` checks every stored row). Every template is checked against the allowed Pug subset when written; from open-pryv.io
 
 ## List templates
 `GET /system/admin/mail/templates`
@@ -1204,16 +1209,16 @@ Returns the raw Pug of one template as `text/plain`. **Credential:** the admin k
 
 ## Upsert a template
 `PUT /system/admin/mail/templates/{type}/{lang}/{part}`
-Creates or replaces a template. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
-Parameters: pug
+Creates or replaces a template. The serving core's workers use it from the next mail on; the other cores at their next start. **Checking a template without writing it** (from open-pryv.io 2.0.0-rc.100): with `validateOnly: true` in the body
+Parameters: pug, validateOnly
 
 ## Delete a template
 `DELETE /system/admin/mail/templates/{type}/{lang}/{part}`
-**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
+**Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`. From open-pryv.io 2.0.0-rc.100, a template that carries a one-time secret (the password reset, address verification, wel
 
 ## Send a test mail
 `POST /system/admin/mail/send-test`
-Sends a test email using a template. Requires SMTP to be configured. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `mail:write`.
+Sends a test email using a template. Requires SMTP to be configured. From open-pryv.io 2.0.0-rc.100 the mail is given `USERNAME` as the fixed name `sample` (which no account can take) and `EMAIL` as the recipient's address. **Credential:** 
 Parameters: type, lang, recipient
 
 # Integrity
