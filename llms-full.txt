@@ -487,9 +487,18 @@ Returns the account's auto-deletion schedule: the policy in effect and where it 
 Sets when the account is deleted. Requires a personal access token of the account's own sign-in: a delegate's token is refused, even with the password. Answers the schedule under the new setting, as [get auto-deletion](#methods-account-acco
 Parameters: mode, date, inactivityDays, action, acknowledgeNoReminders, password
 
+### Get group settings
+`GET /account/group-settings`
+Returns the settings of a [group account](/guides/group-accounts/): what a member's chat reply discloses to the patient (`memberAttribution`). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delega
+
+### Set group settings
+`PUT /account/group-settings`
+Sets what a member's chat reply discloses to the patient, for a [group account](/guides/group-accounts/). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delegate administrator's; a membership, an 
+Parameters: memberAttribution
+
 ### Request password reset
 `POST /account/request-password-reset`
-Requests the resetting of the user's password. An e-mail containing an expiring reset token (e.g. in a link) will be sent to the user. This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app ver
+Requests the resetting of the user's password. An e-mail containing an expiring reset token (e.g. in a link) will be sent to the user. It goes to the account's (primary) email. From open-pryv.io 2.0.0-rc.99, an account that has none (it nev
 Parameters: appId
 
 ### Reset password
@@ -500,7 +509,7 @@ Parameters: resetToken, newPassword, appId
 ### Verify email address
 `POST /account/verify-email`
 Marks an email address of the account as verified, with the token mailed to that address when it was added or resent through the `emails` operations of [update account information](#methods-account-account-update). The mailed link opens the
-Parameters: token, appId
+Parameters: token, code, email, appId
 
 ## Account delegation
 Methods to manage account delegation: letting one account (a *delegate*, e.g. a parent or guardian) control another (a *controlled account*, e.g. a child or dependent). A controlled account invites a delegate with [invite a delegate](#metho
@@ -517,7 +526,7 @@ Parameters: username
 
 ### Refuse a delegation
 `POST /delegations/controlled/{username}/refuse`
-Called by an invited delegate to decline a pending delegation from the controlled account `{username}`. Requires a personal access token.
+Called by an invited delegate to decline a pending delegation from the controlled account `{username}`. Requires a personal access token. From open-pryv.io 2.0.0-rc.99 it acts on a pending invite only: on an active or stale relationship it 
 Parameters: username
 
 ### Cancel a sent invite
@@ -536,7 +545,7 @@ Lists the accounts this account controls as a delegate (from the delegate's view
 ### Create a controlled account
 `POST /delegations/controlled`
 Called by a delegate to create a brand-new controlled account, active from birth, with this account as its delegate. The new account has no email and no usable password unless supplied, so it is reachable only through its delegates until so
-Parameters: username, email, password, core, language
+Parameters: username, email, emailProof, password, core, language, invitationToken
 
 ### Get a delegate token
 `POST /delegations/controlled/{username}/token`
@@ -775,7 +784,7 @@ Parameters: email, language
 
 ### Verify an email challenge
 `POST /email-challenge/verify`
-Second step of the email verification at registration: exchanges the code mailed by [request an email challenge](#request-an-email-challenge) for an `emailProof`, to pass to [create user](#create-user). The proof is bound to the address and
+Second step of the email verification at registration: exchanges the code mailed by [request an email challenge](#request-an-email-challenge) for an `emailProof`, to pass to [create user](#create-user) (or, from open-pryv.io 2.0.0-rc.99, to
 Parameters: email, code
 
 ### Get username from email
@@ -846,7 +855,7 @@ The admin API is the operator-facing surface of a Pryv.io core: a set of `/syste
 A `/system` request carries one of these credentials in the `Authorization` header: - **The admin key**, verbatim (the `auth.adminAccessKey` value, not a `Bearer` token). It holds every permission. With `auth.adminAccessKeyScope: break-glas
 
 ## Step-up
-Granting or revoking roles (`roles:grant`), minting claim codes (`claimCodes:mint`), deleting an account's platform fields (`users:delete`), erasing an account (`users:erase`, from 2.0.0-rc.96, checked by the route's method) and writing the
+Granting or revoking roles (`roles:grant`), minting claim codes (`claimCodes:mint`), deleting an account's platform fields (`users:delete`), erasing an account (`users:erase`, from 2.0.0-rc.96, checked by the route's method), restarting a c
 
 # Setup
 From open-pryv.io 2.0.0-rc.91. The first boot of a fresh platform: the setup code, the setup session, the first administrator. See [First boot and administrators](/customer-resources/administrators/#setup-state). The built-in setup page `GE
@@ -955,6 +964,10 @@ From open-pryv.io 2.0.0-rc.92. The platform-wide settings held in the platform s
 `GET /system/admin/platform-config`
 Every key the platform store may hold in this release, with its value and where it comes from. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read`.
 
+## List the platform configuration history
+`GET /system/admin/platform-config/history`
+From open-pryv.io 2.0.0-rc.99. The last 100 changes of the platform configuration, newest first. Takes no parameter. Not audited. **Reverting a change** has no route of its own: write the `before` value back with [Set a platform configurati
+
 ## Get a platform configuration key
 `GET /system/admin/platform-config/{key}`
 **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read`.
@@ -962,12 +975,12 @@ Parameters: key
 
 ## Set a platform configuration key
 `PUT /system/admin/platform-config/{key}`
-Writes the value for every core. The core that served the call reads it at once, the others within `platform.configPollSeconds` (15); a key with `appliesAt: restart` is read again at each core's next start. **Credential:** the admin key (sc
-Parameters: key, value, ifRev
+Writes the value for every core. The core that served the call reads it at once, the others within `platform.configPollSeconds` (15); a key with `appliesAt: restart` is read again when each core's workers start ([Restart a core's workers](#
+Parameters: key, value, ifRev, validateOnly
 
 ## Delete a platform configuration key
 `DELETE /system/admin/platform-config/{key}`
-Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor. A key this core pins can be removed thr
+Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor and, from 2.0.0-rc.99, `config:security`
 Parameters: key, ifRev
 
 # OAuth app review
@@ -1047,6 +1060,14 @@ From open-pryv.io 2.0.0-rc.91. What the caller may do on the core that answers. 
 ## List cores
 `GET /system/admin/cores`
 Lists the cluster's cores with a per-core user count. **Credential:** the admin key (also under `break-glass`), or an [administrator session](#authentication) holding `cores:read`.
+
+## Restart a core's workers
+`POST /system/admin/core/restart-workers`
+From open-pryv.io 2.0.0-rc.99. Restarts the API and HFS workers of **the core that answers**, one at a time, without stopping the core: it applies a change of a platform configuration key with `appliesAt: restart`. Takes no parameter. Answe
+
+## Get the state of a workers restart
+`GET /system/admin/core/restart-workers`
+From open-pryv.io 2.0.0-rc.99. The state of the current or last workers restart of **the core that answers**. Takes no parameter. Not audited. Answered with `Cache-Control: no-store`. The state is kept in the memory of the core's master pro
 
 ## Acknowledge a core (bootstrap)
 `POST /system/admin/cores/ack`

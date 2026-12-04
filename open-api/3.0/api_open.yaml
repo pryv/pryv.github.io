@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: e84360c
+  commit: 4ffc5cc
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -6295,6 +6295,145 @@ paths:
       security:
         - tokenHeader: []
         - tokenQuery: []
+  /account/group-settings:
+    get:
+      operationId: account.getGroupSettings
+      summary: Get group settings
+      tags:
+        - Account management
+      x-pryv-method-ids:
+        - account.getGroupSettings
+      description: "Returns the settings of a [group account](https://pryv.github.io/guides/group-accounts/): what a member's chat reply discloses to the patient (`memberAttribution`). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delegate administrator's ([account delegation](https://pryv.github.io/guides/account-delegation/)); a membership, an app or a shared access is refused. Any account may read it: an account that never set it, a group or not, answers the default."
+      x-pryv-trusted-only: true
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groupSettings:
+                    type: object
+                    properties:
+                      memberAttribution:
+                        type: string
+                        enum:
+                          - member
+                          - pseudonym
+                          - none
+                        description: "What a member's chat reply carries to the patient in `content.sentBy`: `member` (the default, also for a group that never set it) the member's `{ username, host }`; `pseudonym` a stable pseudonym of the member within the group, `{ pseudonym }`; `none` nothing. A stored value this release does not know reads as `none`. See [What a reply discloses](https://pryv.github.io/guides/group-accounts/#what-a-reply-discloses-memberattribution)."
+                    description: The settings in effect.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                example-1:
+                  value:
+                    groupSettings:
+                      memberAttribution: member
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The request was not made with a personal access token (the owner's or a delegate administrator's).
+          x-pryv-error-ids:
+            - forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
+    put:
+      operationId: account.setGroupSettings
+      summary: Set group settings
+      tags:
+        - Account management
+      x-pryv-method-ids:
+        - account.setGroupSettings
+      description: |-
+        Sets what a member's chat reply discloses to the patient, for a [group account](https://pryv.github.io/guides/group-accounts/). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delegate administrator's; a membership, an app or a shared access is refused. The call is audited, and every change is kept as a version of the setting (with the access that made it). It may be set before the group has any member.
+
+        The mode is applied when a member writes a reply and recorded on the group's copy of that message; delivery, retries included, follows that record, so a change applies to new messages only. A setting that cannot be read when a member writes refuses the write (`500 unexpected-error`) rather than disclose more.
+
+        Before setting `pseudonym`, check that the event-types catalogue in force on the platform describes `sentBy.pseudonym` (catalogue 1.6.0): a patient core of an earlier release that validates against an older catalogue refuses the pseudonym, and the group's core then sends the message once more without `sentBy`.
+      x-pryv-trusted-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memberAttribution:
+                  type: string
+                  enum:
+                    - member
+                    - pseudonym
+                    - none
+                  description: "`member`: the patient receives `sentBy: { username, host }`, the member's account. `pseudonym`: the patient receives `sentBy: { pseudonym }`, `mp_` and 22 base64url characters, the same for one member across the group's patients and unrelated between groups. `none`: the patient receives no `sentBy`. The group's own copy always keeps the member's account."
+              required:
+                - memberAttribution
+            examples:
+              example-1:
+                value:
+                  memberAttribution: pseudonym
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groupSettings:
+                    type: object
+                    properties:
+                      memberAttribution:
+                        type: string
+                        enum:
+                          - member
+                          - pseudonym
+                          - none
+                        description: The mode now in effect.
+                    description: The settings in effect after the change, as [get group settings](https://pryv.github.io/reference/#methods-account-account-getGroupSettings) answers them.
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                example-1:
+                  value:
+                    groupSettings:
+                      memberAttribution: pseudonym
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: `memberAttribution` is missing or not one of the three modes, or the request carries another parameter.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The request was not made with a personal access token (the owner's or a delegate administrator's).
+          x-pryv-error-ids:
+            - forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
   /account/request-password-reset:
     post:
       operationId: account.requestPasswordReset
@@ -6305,6 +6444,7 @@ paths:
         - account.requestPasswordReset
       description: |-
         Requests the resetting of the user's password. An e-mail containing an expiring reset token (e.g. in a link) will be sent to the user.
+        It goes to the account's (primary) email. From open-pryv.io 2.0.0-rc.99, an account that has none (it never had one, or its only address awaits verification) is answered as when the mail is sent, and no mail is attempted.
         This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
       x-pryv-trusted-only: true
       requestBody:
@@ -6429,7 +6569,9 @@ paths:
       description: |-
         Marks an email address of the account as verified, with the token mailed to that address when it was added or resent through the `emails` operations of [update account information](https://pryv.github.io/reference/#methods-account-account-update). The mailed link opens the page set by the platform (`auth.emailVerificationPageURL`) with the `verifyToken` and `username` query parameters; that page calls this method. See the [email verification guide](https://pryv.github.io/guides/email-verification/).
 
-        No access token: the mailed token is the credential. This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
+        From open-pryv.io 2.0.0-rc.99 the mail also carries a short code, `XXXX-XXXX`, which this method accepts as `code` (see [the short code](https://pryv.github.io/guides/email-verification/#the-short-code)). Exactly one of `token` and `code` is expected. A code works once and expires with the link; it dies after `account.emailVerification.codeMaxAttempts` (5) wrong tries, and after `codeFailuresPerDay` (10) wrong tries on one address of the account within a day, codes for that address are refused until the day has passed (the link still works). Verifying by link or by code ends both.
+
+        No access token: the mailed token or code is the credential. This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
       x-pryv-trusted-only: true
       requestBody:
         required: true
@@ -6440,17 +6582,27 @@ paths:
               properties:
                 token:
                   type: string
-                  description: The verification token mailed to the address (the `verifyToken` query parameter of the link).
+                  description: "The verification token mailed to the address (the `verifyToken` query parameter of the link). From open-pryv.io 2.0.0-rc.99 it is optional: send `token` or `code`, not both. A value of 16 characters or less sent here is read as a code, so a page with one field can post what the holder pasted."
+                code:
+                  type: string
+                  description: "From open-pryv.io 2.0.0-rc.99: the short code printed in the mail (`XXXX-XXXX`, at most 32 characters sent). Case, spaces and dashes are ignored."
+                email:
+                  type: string
+                  description: "From open-pryv.io 2.0.0-rc.99, with a code: the address the code was mailed to. Without it, the code is tried on every address of the account awaiting verification, and a wrong value costs one try on each."
                 appId:
                   type: string
                   description: Your app's unique identifier.
               required:
-                - token
                 - appId
             examples:
               example-1:
                 value:
                   token: q8Hn2Lr5sT0vW3yZ6bC9dF1gJ4kM7nP0rS3uX6zA2cE
+                  appId: my-app-id
+              with-the-code-of-the-mail:
+                value:
+                  code: K7M4-P9RX
+                  email: alice.work@example.com
                   appId: my-app-id
       responses:
         "200":
@@ -6463,17 +6615,34 @@ paths:
                   email:
                     type: string
                     description: The address now verified.
+                  primary:
+                    type: boolean
+                    description: "From open-pryv.io 2.0.0-rc.99: `true` when the account had no primary email and the address became it; absent otherwise."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
                 example-1:
                   value:
                     email: alice.work@example.com
+                with-the-code-of-the-mail:
+                  value:
+                    email: alice.work@example.com
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-parameters-format`: From open-pryv.io 2.0.0-rc.99: neither `token` nor `code`, or both.
+          x-pryv-error-ids:
+            - invalid-parameters-format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "401":
           description: |-
             Specific errors:
 
-            - `invalid-access-token`: The token is unknown, expired, already used or belongs to another account: one answer for all of them. Offer to send a new link.
+            - `invalid-access-token`: The token or code is unknown, expired, already used, spent by wrong tries or belongs to another account: one answer for all of them, with no detail (`The verification code is invalid or expired.` for a code). Offer to send a new email. A code presented while a wrong try on it is still being counted is refused once: retry.
           x-pryv-error-ids:
             - invalid-access-token
           content:
@@ -6497,6 +6666,8 @@ paths:
         Called by a controlled account to invite another account to become its delegate. Creates a pending invite the delegate can accept with [accept a delegation](https://pryv.github.io/reference/#methods-delegations-delegations-acceptAttach). Requires a personal access token.
 
         From open-pryv.io 2.0.0-rc.95, an account holding an active administrator role cannot ask for a delegate (`400 invalid-operation`, `data.id: account-holds-admin-role`): its role is revoked first. An account that has a delegate is never an administrator (see [First boot and administrators](https://pryv.github.io/customer-resources/administrators/#no-administration-while-delegated)).
+
+        From open-pryv.io 2.0.0-rc.99, an invite expires 30 days after it is made (`expiresAt`): an expired invite is no longer listed and no longer blocks a new invite to the same delegate. Expired invites are deleted, at most 200 per write, on the requesting account by its next call of this method, and on the delegate's account by the next invite it receives, accepts or refuses; [cancel a sent invite](https://pryv.github.io/reference/#methods-delegations-delegations-cancelInvite) and the lists delete none. Pending invites are limited: an account holds at most 50 pending invites received as a delegate and 20 sent (platform settings `delegation.maxPendingInvitesReceived` / `delegation.maxPendingInvitesSent`); past either this method answers `429 delegation-too-many-pending-invites`. An account already holding 1000 or more pending invites (written before that release) is refused every new invite the same way, whatever the configured limit, until enough of them have expired and been deleted. See [Limits](https://pryv.github.io/guides/account-delegation/#limits).
       requestBody:
         required: true
         content:
@@ -6571,11 +6742,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
+        "429":
+          description: |-
+            Specific errors:
+
+            - `delegation-too-many-pending-invites`: From 2.0.0-rc.99: one side holds as many pending invites as it may (or, for an account already holding 1000 or more older ones, until they are deleted). `data.side` is `"received"` (the delegate holds too many invites awaiting its answer: it must accept or refuse some first; this tells the requesting account that the named account is at its limit) or `"sent"` (this account sent too many: cancel some first; `data.limit` gives the limit).
+          x-pryv-error-ids:
+            - delegation-too-many-pending-invites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         "503":
           description: |-
             Specific errors:
 
-            - `delegation-delivery-failed`: The invite could not be delivered to the delegate's core. From 2.0.0-rc.96 the answer carries no `data.cause` (the detail is in the core's log); `data.peerStatus` when the peer answered with an error status.
+            - `delegation-delivery-failed`: The invite could not be delivered to the delegate's core, or that core refused it for another reason than the pending-invite limit (until 2.0.0-rc.98 every refusal by the delegate's core was answered this way). From 2.0.0-rc.96 the answer carries no `data.cause` (the detail is in the core's log); `data.peerStatus` when the peer answered with an error status.
           x-pryv-error-ids:
             - delegation-delivery-failed
           content:
@@ -6652,7 +6834,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-invite-expired`: The invite has expired or is no longer valid on the controlled account.
+            - `delegation-invite-expired`: The invite has expired or is no longer valid on the controlled account. From 2.0.0-rc.99 an invite not answered within its 30 days is refused this way without calling the controlled account's core, and is removed: the controlled account invites again.
           x-pryv-error-ids:
             - delegation-invite-expired
           content:
@@ -6683,7 +6865,10 @@ paths:
         - Account delegation
       x-pryv-method-ids:
         - delegations.refuseAttach
-      description: Called by an invited delegate to decline a pending delegation from the controlled account `{username}`. Requires a personal access token.
+      description: |-
+        Called by an invited delegate to decline a pending delegation from the controlled account `{username}`. Requires a personal access token.
+
+        From open-pryv.io 2.0.0-rc.99 it acts on a pending invite only: on an active or stale relationship it answers `404 delegation-not-found` and changes nothing. Before, it also removed the delegate's record of an active relationship, leaving the controlled account with an active delegate nobody could use. An active relationship ends by the controlled account's [remove a delegate](https://pryv.github.io/reference/#methods-delegations-delegations-detachDelegate).
       parameters:
         - in: path
           name: username
@@ -6708,7 +6893,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-not-found`: No pending invite from that controlled account.
+            - `delegation-not-found`: No pending invite from that controlled account (from 2.0.0-rc.99, also when the relationship is active or stale).
           x-pryv-error-ids:
             - delegation-not-found
           content:
@@ -6789,6 +6974,10 @@ paths:
                     description: |-
                       One entry per delegate: `relId`, `delegate` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt`, `activatedAt`, `lastTokenIssuedAt` and `origin`.
                       `origin` (from open-pryv.io 2.0.0-rc.93) tells how the relationship was made: `"created"` (the delegate created this account, see [create a controlled account](https://pryv.github.io/reference/#methods-delegations-delegations-createAccount)) or `"attached"` (this account invited an existing delegate, whatever the relationship's `status`). It is read-only, set by the platform when the relationship is made; relationships made by an earlier release get the value from their history.
+                      From 2.0.0-rc.99 an invite not answered within its 30 days is left out.
+                  truncated:
+                    type: boolean
+                    description: "From 2.0.0-rc.99: `true` when the account holds more relationships of one status than one answer carries (20 000); absent otherwise."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6833,6 +7022,10 @@ paths:
                     description: |-
                       One entry per controlled account: `relId`, `controlled` (`{ username, hostSlug }`), `status` (`"invite"` | `"active"` | `"stale"`), `requestedAt`, `activatedAt` and `origin`.
                       `origin` (from open-pryv.io 2.0.0-rc.93) tells how the relationship was made: `"created"` (this account created the controlled account, see [create a controlled account](https://pryv.github.io/reference/#methods-delegations-delegations-createAccount)) or `"attached"` (the controlled account invited this account, whatever the relationship's `status`). It is read-only, set by the platform when the relationship is made; relationships made by an earlier release get the value from their history.
+                      From 2.0.0-rc.99 an invite not answered within its 30 days is left out. Relationships are read by status, so an active one is always listed whatever the number of pending invites the account received (until 2.0.0-rc.98, more than 1000 invites hid the older relationships).
+                  truncated:
+                    type: boolean
+                    description: "From 2.0.0-rc.99: `true` when the account holds more relationships of one status than one answer carries (20 000); absent otherwise."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6859,7 +7052,10 @@ paths:
         - Account delegation
       x-pryv-method-ids:
         - delegations.createAccount
-      description: Called by a delegate to create a brand-new controlled account, active from birth, with this account as its delegate. The new account has no email and no usable password unless supplied, so it is reachable only through its delegates until someone sets real credentials. On a multi-core platform the target core defaults to the delegate's own core. Requires a personal access token; from open-pryv.io 2.0.0-rc.98 a delegate token is refused (`403 delegation-chain-not-allowed`).
+      description: |-
+        Called by a delegate to create a brand-new controlled account, active from birth, with this account as its delegate. The new account has no email and no usable password unless supplied, so it is reachable only through its delegates until someone sets real credentials. On a multi-core platform the target core defaults to the delegate's own core. Requires a personal access token; from open-pryv.io 2.0.0-rc.98 a delegate token is refused (`403 delegation-chain-not-allowed`).
+
+        From open-pryv.io 2.0.0-rc.99 the creation follows the registration policy of the core that creates the account: where registration needs an [invitation token](https://pryv.github.io/reference-admin/#invitation-tokens), so does this method (`invitationToken`; a stored token is consumed, and given back when the creation fails), and while the platform setup is pending it answers `403 forbidden`, as registration does (checked by the core the request reaches and again by the core that creates the account). A platform may opt out (`delegation.accountCreation.followRegistrationPolicy: false`). One account creates at most 20 accounts a day (`delegation.accountCreation.maxPerDay`), whatever the policy; a failed creation does not count, except one refused for a wrong invitation token or for an email held by another account, which both count. The email address given is not proved, also on a platform that requires a verified email at registration. See [Limits](https://pryv.github.io/guides/account-delegation/#limits).
       requestBody:
         required: true
         content:
@@ -6872,7 +7068,10 @@ paths:
                   description: The username for the new controlled account. Must be available and not reserved.
                 email:
                   type: string
-                  description: Optional e-mail address for the new account.
+                  description: "Optional e-mail address for the new account. From open-pryv.io 2.0.0-rc.99 (at most 300 characters), on a platform whose registration requires a proved address it is stored as the account's email only with `emailProof`; without it the account is created with no email, the address is recorded as pending (it reserves nothing) and a verification mail is sent to it: its holder makes it the account's email by proving it. The setting of the core that creates the account decides (`account.emailVerification.requireAtRegistration`). On other platforms it is stored as given. See [the email address of a controlled account](https://pryv.github.io/guides/account-delegation/#the-email-address-of-a-controlled-account)."
+                emailProof:
+                  type: string
+                  description: "From open-pryv.io 2.0.0-rc.99: the proof that the holder controls `email`, from [verify an email challenge](https://pryv.github.io/reference-system/#verify-an-email-challenge), as a registration sends it. Used where registration requires a proved address, ignored elsewhere. It is consumed once the creation is complete: a creation that fails leaves it usable for a retry."
                 password:
                   type: string
                   description: Optional password. When omitted, the account has no usable password and is reachable only via its delegates until one is set.
@@ -6881,7 +7080,10 @@ paths:
                   description: Optional target core (its id or URL) on a multi-core platform. Defaults to the delegate's own core.
                 language:
                   type: string
-                  description: Optional two-letter language code for the new account.
+                  description: "Optional language of the new account: a language tag of 1 to 5 characters (`en`, `pt-BR`)."
+                invitationToken:
+                  type: string
+                  description: "From 2.0.0-rc.99: an invitation token, where the platform's registration needs one. Ignored where registration is open, or where the platform opted out."
               required:
                 - username
             examples:
@@ -6900,6 +7102,12 @@ paths:
                   delegation:
                     type: object
                     description: 'The active relationship to the new account: `relId`, `controlled` (`{ username, hostSlug }`), `status` (`"active"`) and `activatedAt`.'
+                  emailStatus:
+                    type: string
+                    description: "From open-pryv.io 2.0.0-rc.99, when `email` was given: `\"proved\"` (the account's email, proved by `emailProof`), `\"asserted\"` (the account's email, the platform asks no proof) or `\"pending\"` (not the account's email until its holder proves it). Also absent when the core that creates the account runs an earlier release, which stores the address without proof."
+                  emailVerificationSent:
+                    type: boolean
+                    description: 'With `emailStatus: "pending"` only: whether the verification mail went out. `false` when that mail is off or not configured on the core that created the account, a mail budget is used, a creation mailed the same address within `account.emailVerification.resendCooldownMs`, or the mail could not be delivered: send it later with `account.update { emails: { resend: [address] } }` and a token of the account.'
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -6919,10 +7127,14 @@ paths:
             - `delegation-unknown-username`: A username for the new account is required.
             - `delegation-self-not-allowed`: An account may not delegate to itself.
             - `delegation-unknown-core`: The requested target core is unknown to this platform.
+            - `invitationToken-invalid`: From 2.0.0-rc.99: the platform's registration needs an invitation token, and none or an unknown one was given. Nothing is created; counts toward the daily creation limit.
+            - `invalid-parameters-format`: From open-pryv.io 2.0.0-rc.99: `email` (300 characters), `emailProof` (256) or `language` (a language tag of 1 to 5 characters) is not a string within these bounds; `data.param` names it.
           x-pryv-error-ids:
             - delegation-unknown-username
             - delegation-self-not-allowed
             - delegation-unknown-core
+            - invitationToken-invalid
+            - invalid-parameters-format
           content:
             application/json:
               schema:
@@ -6931,8 +7143,11 @@ paths:
           description: |-
             Specific errors:
 
+            - `forbidden`: From 2.0.0-rc.99: the platform setup is pending, registration is not open yet (on the core the request reaches or on the core that creates the account).
             - `delegation-chain-not-allowed`: From 2.0.0-rc.98: called with a delegate token. Creating a controlled account needs a sign-in of the account itself (no delegation chains).
+            - `forbidden`: From open-pryv.io 2.0.0-rc.99, with `data.emailVerificationRequired: true`: `emailProof` is not valid for `email` (wrong, expired or already used), on a platform whose registration requires a proved address. Nothing is created and no invitation token is used.
           x-pryv-error-ids:
+            - forbidden
             - delegation-chain-not-allowed
           content:
             application/json:
@@ -6943,8 +7158,21 @@ paths:
             Specific errors:
 
             - `delegation-username-taken`: The requested username is already taken.
+            - `item-already-exists`: From 2.0.0-rc.99: another account holds the email address given, `data: { email }`, as registration answers it (until 2.0.0-rc.98 it was answered `delegation-username-taken`). Counts toward the daily creation limit.
           x-pryv-error-ids:
             - delegation-username-taken
+            - item-already-exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "429":
+          description: |-
+            Specific errors:
+
+            - `delegation-too-many-accounts-created`: From 2.0.0-rc.99: this account created as many accounts in a day as it may. The answer carries `Retry-After` and `data: { limit, retryAfterSeconds }`.
+          x-pryv-error-ids:
+            - delegation-too-many-accounts-created
           content:
             application/json:
               schema:

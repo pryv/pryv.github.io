@@ -158,6 +158,12 @@
 <td>earlier</td>
 </tr>
 <tr>
+<td>Short codes of verification mails: 5 wrong tries per code, 10 per account and address a day (past it codes are refused, <code dir="auto">401 invalid-access-token</code>, and new mails carry the link only; the link is not affected)</td>
+<td><code dir="auto">account/verify-email</code></td>
+<td><code dir="auto">account.emailVerification.codeMaxAttempts</code>, <code dir="auto">codeFailuresPerDay</code></td>
+<td>open-pryv.io 2.0.0-rc.99</td>
+</tr>
+<tr>
 <td>Webhook test calls: one per webhook per delivery interval (5 s by default), across workers and cores; <code dir="auto">429 too-many-attempts</code></td>
 <td><code dir="auto">webhooks.test</code></td>
 <td><code dir="auto">webhooks.minIntervalMs</code></td>
@@ -290,7 +296,7 @@
 <tr>
 <td>Password reset, email verification</td>
 <td><code dir="auto">POST /{username}/account/request-password-reset</code>, <code dir="auto">/account/reset-password</code>, <code dir="auto">/account/verify-email</code></td>
-<td>unauthenticated (the reset and verification tokens are in the body)</td>
+<td>unauthenticated (the reset and verification tokens are in the body; from open-pryv.io 2.0.0-rc.99 also the short code of a verification mail, whose daily budget per address anyone who knows the username can spend)</td>
 <td>client IP</td>
 </tr>
 <tr>
