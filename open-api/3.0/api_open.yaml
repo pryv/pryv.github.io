@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 9ea7ba6
+  commit: 21370eb
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -867,6 +867,10 @@ paths:
       description: |-
         Sends a batch of API methods calls in one go (e.g. for syncing offline changes when resuming connectivity).
 
+        The batch is authorized like any other call: the `Authorization` header (the token alone, `Bearer {token}` or Basic) or the `auth` query parameter. From open-pryv.io 2.0.0-rc.101 this holds for `POST /{username}` as for `POST /{username}/`; before, without the final slash, `Bearer {token}` was read as the token `Bearer` (`403 invalid-access-token`) and `auth` was ignored.
+
+        Each call's error is in its own result, the batch answering `200` (see the example). From open-pryv.io 2.0.0-rc.101 a call whose database statement ran past the platform's time limit (PostgreSQL) gets `api-unavailable` (503) in its result, as it does over plain HTTP, and the other calls are served; before, a streamed read (`events.get`, the audit reads) got `unexpected-error` there. The same applies over [socket.io](https://pryv.github.io/reference/#call-with-websockets).
+
         Array of method call objects, each defined as follows:
       requestBody:
         required: true
@@ -955,6 +959,17 @@ paths:
                           createdBy: c000000000000000000000001
                           modified: 1735689600
                           modifiedBy: c000000000000000000000001
+        "421":
+          description: |-
+            Specific errors:
+
+            - `wrong-core`: **Multi-core platforms.** The account is served by another core: retry against the error's `coreUrl`, as described in the [errors](https://pryv.github.io/reference/#basics-errors). From open-pryv.io 2.0.0-rc.101 also for `POST /{username}` without the final slash, which answered `unknown-resource` before.
+          x-pryv-error-ids:
+            - wrong-core
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -1850,7 +1865,7 @@ paths:
           schema:
             allOf:
               - $ref: "#/components/schemas/timestamp"
-          description: Only returns data points earlier than this deltaTime. If no value is given the server will return only data that is in the past.
+          description: Only returns data points earlier than this deltaTime. If no value is given the server will return only data that is in the past. From open-pryv.io 2.0.0-rc.101 `0` returns no point (the bound is exclusive and a deltaTime is never negative); before, it was read as no bound and every point was returned. `fromDeltaTime=0` still matches every point.
       responses:
         "200":
           description: The [HF series data points](https://pryv.github.io/reference/#data-structure-high-frequency-series).
@@ -5164,8 +5179,11 @@ paths:
             Specific errors:
 
             - `too-many-requests`: From open-pryv.io 2.0.0-rc.100: the changes of which address is primary run one after the other on an account (`email`, the `emails` operations `setPrimary` and `remove`, and `add` or `resend` on an account whose emails record is being created). One that waits more than 10 seconds for another, or whose turn ends before it writes, is refused, with `Retry-After: 5`. The `emails` operations of one call are applied in order: those before the refused one stay applied (an `add` and its mail). Send the rest again.
+            Also when the core's breaker of mails a caller can trigger is reached (`services.email.maxPerHour`) and the call waits for its mail, with `Retry-After`. See [rate limiting](https://pryv.github.io/customer-resources/rate-limiting/).
+            - `too-many-attempts`: An `emails` `resend` when this account already sent verification mails to `account.emailVerification.addressesPerAccountPerDay` different addresses today (`data.reason: 'account-address-limit'`, `data.email`, `Retry-After`). An `add` past that limit is applied without its mail. See [rate limiting](https://pryv.github.io/customer-resources/rate-limiting/).
           x-pryv-error-ids:
             - too-many-requests
+            - too-many-attempts
           content:
             application/json:
               schema:
@@ -7881,7 +7899,7 @@ components:
                   - `secretSharing`: with `forbidden`, the access cannot create one-time shared secrets.
                   - `webhooks`: with `forbidden`, the access cannot create, update or test webhooks, and the webhooks it owns do not fire.
                   - `accessCreation`: with `forbidden`, the access cannot create accesses nor webhooks; it still manages the accesses it created.
-                  - `selfAudit`: with `forbidden`, the access has no read permission on its own audit stream (`:_audit:access-{id}`).
+                  - `selfAudit`: with `forbidden`, the access has no read permission on its own audit stream (`:_audit:access-{id}`). From open-pryv.io 2.0.0-rc.101 an app access carrying `selfAudit: allowed` may create a child with `selfAudit: forbidden` (it only narrows the child), as an app access without a `selfAudit` setting already could; it was refused `403`.
 
                   The set of names is closed. Since 2.0.0-rc.90, any other name is refused where permissions are submitted ([create access](https://pryv.github.io/reference/#methods-accesses-accesses-create), [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update), [check app authorization](https://pryv.github.io/reference/#methods-accesses-accesses-checkApp), with `400 invalid-parameters-format`); an access that already holds such a name keeps it and works as before.
 
@@ -8176,6 +8194,8 @@ components:
             }
             ```
 
+            An `accesses` scope may list `accessIds`. An update gives an access a new versioned id (`{id}:{serial}`): from open-pryv.io 2.0.0-rc.101 a listed id, with or without its serial, matches every version of that access; before, only the listed version matched, so an update of the access was never notified (its deletion was).
+
             `scopes` is alterable: include it in an [update webhook](https://pryv.github.io/reference/#methods-webhooks-webhooks-update) call to change the subscriptions of an existing webhook.
 
             **Streams a scope cannot name** (from open-pryv.io 2.0.0-rc.100, **behaviour change**): the internal streams of cross-account messaging and account delegation (`:_cmc:_internal…`, `:_delegation:_internal…`), as a bare id, `streamId`, `any` or `all`, with or without the do-not-expand marker `!`. [Get events](https://pryv.github.io/reference/#get-events) never returns those records, and a scope's match told about them. Refused `400 invalid-parameters-format` on create and update. A stored scope naming one is dropped at the webhook's next rescope (below); a webhook left without scopes is set `inactive`.
@@ -8358,6 +8378,8 @@ components:
         The hash is prefixed with the data structure it is computed for, as well as a representation version.
 
         The integrity of an access verifies on the object the API returns, also after the access has been updated (from 2.0.0-rc.84): hash it with `@pryv/stable-object-representation`, which leaves out `integrity`, `lastUsed`, `calls`, `apiEndpoint` and, from version 1.2.0 on, `usage` (with an older version, remove `usage` first). A copy returned without credentials (token removed, counterparty URLs rewritten, as in `accessDeletions` or an app's listing of accesses it does not hold the token of) cannot be re-hashed by its receiver: the value is the server's record, which a holder of the credentials can verify after restoring them.
+
+        An item written while the platform computes no integrity for its kind (`integrity.isActive.events` or `.accesses` off) carries none. From open-pryv.io 2.0.0-rc.101 this holds for updates too: an event or access updated while integrity is off loses the `integrity` it had (the response carries none), so once integrity is on again it reads as missing, not as a mismatch, until its next update. Before, it kept the earlier value, which no longer matched the item. Values left stale by an earlier release are not changed.
     meta:
       type: object
       properties:
@@ -8391,20 +8413,22 @@ components:
         - `unknown-resource` (404): The resource can't be found.
         - `removed-method` (410): The resource or method has been removed from the API.
         - `too-many-results` (413): The `events.get` method in batch or websocket call yielded too many results. Call the API method directly, narrow the request scope or page the request.
-        - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
+        - `payload-too-large` (413): The request is larger than the platform accepts: an attached file or the JSON part of a multipart upload over the upload size limit (`uploads.maxSizeMb`, given as `data.limitMb`; a plain JSON body over it is answered `400 invalid-request-structure`), an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
         - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
-        - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
+        - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead. From open-pryv.io 2.0.0-rc.101 a streamed read (`events.get`, the audit reads) stopped this way inside a [batch call](https://pryv.github.io/reference/#methods-callBatch) or over socket.io gets this error in its own result too, as over plain HTTP (before, `unexpected-error`).
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
         - `unsupported-operation` (501): The data store holding the resource does not support this operation, e.g. creating a stream in a store without streams, or changing or deleting a read-only account event. Up to open-pryv.io 2.0.0-rc.89 this answer had the id `api-unavailable` (also with status 501); a client keying on that id with a 501 should accept `unsupported-operation` as well.
         - `user-account-relocated` (301): The user has relocated her account to another server. Both the `Location` header and the error's `data` contain the equivalent URL pointing to the physical server now hosting the user's account. This error can only occur between the moment the account is relocated and the moment your DNS is updated to point to the new server. So we're stretching the HTTP convention a little, in that the returned URL should not be used permanently (only until `{username}.pryv.me` points to the correct server again). It's up to you to decide whether to keep it for the duration of the session (if you use sessions), for a given time, etc.
         - `user-intervention-required` (402): The request cannot be served temporarily because the user's account has exceeded its limits. The user must log into her account and fix the issue.
         - `wrong-core` (421): **Multi-core deployments only.** The request reached a core that does not host the requested user account.
-        The error's `data.coreUrl` contains the correct API endpoint for this user. Clients MUST retry the
+        The error's `coreUrl` (`error.coreUrl`, next to `id` and `message`) contains the correct API endpoint for this user. Clients MUST retry the
         request directly against `coreUrl`. An HTTP redirect is not used because cross-origin redirects strip
         the `Authorization` header.
+
+        From open-pryv.io 2.0.0-rc.101, when the platform has no usable address for that core (none, or one that leads back to the core that answers, in any spelling), the answer carries no `coreUrl`: retry later. Before, `coreUrl` could name the core that answered, `null/` or an empty url.
         - `external-id-already-claimed` (409): An [external id](https://pryv.github.io/customer-resources/external-ids/) cannot be linked to the account. The error's `data` contains `namespace` and `reason`: `value-taken` when another account holds the id (the error never says which), `namespace-taken` when the account already holds another id in that namespace.
         - `external-id-mismatch` (400): An [auth request](https://pryv.github.io/reference/#auth-request) in `forced` mode cannot be accepted for this account. The error's `data` contains `namespace` and `reason`: `token-invalid` when the posted token does not belong to the posted username, `not-holder` when the account does not hold the request's external id (the error never says who does). The request stays `NEED_SIGNIN`.
         - `external-id-check-unavailable` (503): The core could not check who holds the external id of a `forced` [auth request](https://pryv.github.io/reference/#auth-request) (`data.reason` says why). The request stays `NEED_SIGNIN`; retry the acceptance.

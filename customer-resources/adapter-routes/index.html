@@ -102,7 +102,7 @@
 </tr>
 <tr>
 <td><code dir="auto">idleTimeoutMs</code></td>
-<td>positive integer, milliseconds, at most 24 h; below 5 s warns</td>
+<td>positive integer, milliseconds, at most 24 h; below 5 s warns. From open-pryv.io 2.0.0-rc.101 a value above <code dir="auto">http.responseIdleTimeoutMs</code> (120 s by default) holds: the client connection waits as long for the route’s requests. Before, the core closed the client connection after <code dir="auto">http.responseIdleTimeoutMs</code> without an answer while the sidecar was silent</td>
 </tr>
 </tbody>
 </table>
@@ -120,7 +120,7 @@
 <p>From open-pryv.io 2.0.0-rc.75, on a platform with per-user hosts, an adapter is addressed by <strong>username</strong>, never by core: <code dir="auto">https://&lt;username&gt;.&lt;dns.domain&gt;/adapter/&lt;name&gt;/...</code>. The DNS sends that host to the account’s core. A host names an account only when it is exactly one label under <code dir="auto">dns.domain</code>, that label has the shape of a username, is not <code dir="auto">adapter</code> and is not a name the platform answers itself (a service host, a core id, a hosted site, a static or runtime DNS entry). Every other host is a <strong>platform address</strong>: a service or core host, a host under any other domain, every host of a dnsLess core or of a core without <code dir="auto">dns.domain</code>. From 2.0.0-rc.76 the label may also be an address alias of the account (<code dir="auto">a-</code> + 8 letters or digits, minted by its owner): <code dir="auto">X-Adapter-Name</code> is then the alias, which is why the sidecar treats it as a name and never as an identity.</p>
 <p>On a per-user host the core:</p>
 <ol>
-<li><strong>Answers <code dir="auto">421 wrong-core</code></strong> when the platform serves the account from another core (a resolver still holding an earlier DNS answer, a hosts entry, a pinned proxy), for every method, without contacting the sidecar and never with a redirect. The answer carries <code dir="auto">Retry-After</code> (<code dir="auto">dns.defaultTTL</code>, 300 s by default) and <code dir="auto">coreUrl</code>. <strong>The client retries the same address</strong>; <code dir="auto">coreUrl</code> says which core should be answering and is not an address to call (<code dir="auto">coreUrl</code> + the path is a platform address: no account is named there). The answer has no CORS header, like every answer of the core on adapter paths: a browser client sees a network error and retries later.</li>
+<li><strong>Answers <code dir="auto">421 wrong-core</code></strong> when the platform serves the account from another core (a resolver still holding an earlier DNS answer, a hosts entry, a pinned proxy), for every method, without contacting the sidecar and never with a redirect. The answer carries <code dir="auto">Retry-After</code> (<code dir="auto">dns.defaultTTL</code>, 300 s by default) and <code dir="auto">coreUrl</code>, except when the platform has no usable address for that core (none, or, from open-pryv.io 2.0.0-rc.101, one that leads back to the core that answers). <strong>The client retries the same address</strong>; <code dir="auto">coreUrl</code> says which core should be answering and is not an address to call (<code dir="auto">coreUrl</code> + the path is a platform address: no account is named there). The answer has no CORS header, like every answer of the core on adapter paths: a browser client sees a network error and retries later.</li>
 <li><strong>Forwards a name the platform does not map</strong> like a local one (the sidecar’s own authentication refuses a stranger).</li>
 <li><strong>Names the account to the sidecar</strong> with two headers, set by the core only. Client-sent copies, in any <code dir="auto">-</code> / <code dir="auto">_</code> spelling, are dropped on every adapter request, a trusted proxy’s included.</li>
 </ol>
@@ -188,6 +188,10 @@
 <td>the sidecar cannot be reached</td>
 </tr>
 <tr>
+<td>503</td>
+<td><code dir="auto">api-unavailable</code> with <code dir="auto">Retry-After</code>: the request is addressed to an account and the platform database did not answer the lookup of its core (a leader change); not forwarded. From open-pryv.io 2.0.0-rc.101 (before, <code dir="auto">500</code>)</td>
+</tr>
+<tr>
 <td>504</td>
 <td>no byte moved for <code dir="auto">idleTimeoutMs</code> before the sidecar answered</td>
 </tr>
@@ -208,7 +212,7 @@
 <li><strong>413:</strong> raise <code dir="auto">maxBodyBytes</code> for that route (and nginx’s <code dir="auto">client_max_body_size</code> if one is in front).</li>
 <li><strong>The core refuses to boot: “a user named adapter exists”:</strong> rename that account, then restart.</li>
 <li><strong>A browser app gets a CORS error:</strong> the sidecar must answer the preflight and send <code dir="auto">Access-Control-Allow-Origin</code> itself.</li>
-<li><strong>421 <code dir="auto">wrong-core</code> on a per-user address:</strong> the address is right; the request reached the wrong core (a stale resolver, a hosts entry, a pinned proxy). Retry the same URL after <code dir="auto">Retry-After</code>; <code dir="auto">coreUrl</code> tells the operator which core should be answering.</li>
+<li><strong>421 <code dir="auto">wrong-core</code> on a per-user address:</strong> the address is right; the request reached the wrong core (a stale resolver, a hosts entry, a pinned proxy). Retry the same URL after <code dir="auto">Retry-After</code>; <code dir="auto">coreUrl</code> tells the operator which core should be answering (absent when the platform has no usable address for that core: set its <code dir="auto">core.url</code>, or <code dir="auto">dns.domain</code>).</li>
 <li><strong>The sidecar never sees <code dir="auto">X-Adapter-Name</code>:</strong> the host is a platform address (a service or core host, a host not under <code dir="auto">dns.domain</code>, a dnsLess core, <code dir="auto">dns.domain</code> unset), or an nginx routes <code dir="auto">/adapter/</code> around the core (see <a href="#behind-nginx">Behind nginx</a>).</li>
 </ul>
 <p>The full operator reference is open-pryv.io <a href="https://github.com/pryv/open-pryv.io/blob/master/docs/adapter-routes.md"><code dir="auto">docs/adapter-routes.md</code></a>.</p>

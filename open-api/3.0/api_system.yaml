@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 9ea7ba6
+  commit: 21370eb
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -150,7 +150,7 @@ paths:
           required: true
           schema:
             type: string
-          description: The name of the core server.
+          description: "The core server: its id, its url as `GET /admin/servers` lists it (with or without the final slash), or that url's host. From open-pryv.io 2.0.0-rc.101 it must name one core exactly, and any other value answers an empty list; before, a fragment of a core url, such as the platform domain, listed the accounts of the first core whose url held it."
       responses:
         "200":
           description: 200 OK
@@ -487,7 +487,7 @@ paths:
       x-pryv-method-ids:
         - extIdRelease
       description: |-
-        Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location` header) to the admin key: send the call again there. From open-pryv.io 2.0.0-rc.96 an administrator session gets `400 invalid-operation` with `data.homeCoreUrl` (the core to ask) instead: a browser following a `307` to another origin drops the session's `Authorization` header. The answer never names the account.
+        Removes the link between an id and the account that holds it, so the right account can claim it (from open-pryv.io 2.0.0-rc.60). Send it to the core that holds the id; another core answers `307` with that core in `server` (and the `Location` header) to the admin key: send the call again there. From open-pryv.io 2.0.0-rc.96 an administrator session gets `400 invalid-operation` with `data.homeCoreUrl` (the core to ask) instead: a browser following a `307` to another origin drops the session's `Authorization` header. From open-pryv.io 2.0.0-rc.101, when the platform has no usable address for that core (none, or one that leads back to the core that answers), both get `503 api-unavailable` instead (before, a `307` back to the same core or to `null/`, or an empty or self-naming `data.homeCoreUrl`). The answer never names the account.
 
         The account that held the id gets an `account.externalIds.adminRelease` entry in its own audit trail (the namespace and the reason, never the value) and, when the platform sends mail, the `external-id-released` mail with the namespace label and the reason (setting `services.email.sendExternalIdReleased`, `services.email.enabled.externalIdReleased` up to 2.0.0-rc.90; template `services.email.externalIdReleasedTemplate`). The holder reads the reason as written: keep it factual and free of anyone else's data. A failed mail does not undo the release. The call itself is audited without a user. See the guide, [Releasing an id claimed by the wrong account](https://pryv.github.io/customer-resources/external-ids/#releasing-an-id-claimed-by-the-wrong-account).
       x-pryv-server: core
@@ -567,6 +567,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: From open-pryv.io 2.0.0-rc.101: another core holds the id and the platform has no usable address for it (none, or one that leads back to the core that answers). Nothing is released; retry later, or set that core's `core.url` (or `dns.domain`).
+          x-pryv-error-ids:
+            - api-unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
         default:
           $ref: "#/components/responses/usual-errors"
       security:
@@ -580,7 +591,7 @@ paths:
       x-pryv-method-ids:
         - autoDeletion.reset
       description: |-
-        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header) to the admin key, and from open-pryv.io 2.0.0-rc.96 `400 invalid-operation` with `data.homeCoreUrl` to an administrator session.
+        For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minimum notice; the policy that applies (your preset or the holder's own period) does not change. A holder's own **date** has no clock to restart and is refused unless `removeSetting` is set. Send it to the core that hosts the account; another core answers `307` with that core in `server` (and the `Location` header) to the admin key, and from open-pryv.io 2.0.0-rc.96 `400 invalid-operation` with `data.homeCoreUrl` to an administrator session. From open-pryv.io 2.0.0-rc.101, when the platform has no usable address for that core (none, or one that leads back to the core that answers), both get `503 api-unavailable` instead.
 
         `removeSetting: true` removes the holder's own schedule (date or period), after which your platform's policy applies again from now. That schedule is the holder's own erasure request: use it only on their verified request. A "never" setting is never removed.
 
@@ -678,6 +689,17 @@ paths:
             - `unavailable-method`: Account auto-deletion is turned off on this platform.
           x-pryv-error-ids:
             - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: From open-pryv.io 2.0.0-rc.101, another core hosts the account and the platform has no usable address for it (none, or one that leads back to the core that answers): retry later, or set that core's `core.url` (or `dns.domain`).
+          x-pryv-error-ids:
+            - api-unavailable
           content:
             application/json:
               schema:
@@ -1867,7 +1889,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `external-id-already-claimed`: (`externalId` in `forced` mode) Another account holds the id (`data: { namespace, reason: 'value-taken' }`, never which account). Nothing is reserved: send the user to sign in with the account that holds it.
+            - `external-id-already-claimed`: (`externalId` in `forced` mode) Another account holds the id (`data: { namespace, reason: 'value-taken' }`, never which account). Nothing is reserved: send the user to sign in with the account that holds it. From open-pryv.io 2.0.0-rc.101 also when another account of this core claims the id between the check and the account write: the registration is refused with everything it reserved given back (before, the account was created unlinked, `externalIdLinked: false`). The id is linked before the account is written in this mode, so a core that stops between the two (a crash) leaves the id claimed by no account: every forced registration with it answers this error until the operator runs `bin/reconcile-user-cores.js --ext-ids` on that core, which releases it.
           x-pryv-error-ids:
             - external-id-already-claimed
           content:
@@ -2250,6 +2272,17 @@ paths:
             - `unknown-email`: The given email address is unknown (unregistered).
           x-pryv-error-ids:
             - unknown-email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "503":
+          description: |-
+            Specific errors:
+
+            - `api-unavailable`: (Multi-core platform, from open-pryv.io 2.0.0-rc.101) The platform has no usable address for the core that hosts the account: no url known for it, or one that leads back to the core that answers (its own url in any spelling: letter case, an explicit default port, a final slash; or its configured `core.url`), as when that core has no `core.url` and the platform no `dns.domain`. No redirect is sent; retry later. The same answer is given by `GET /reg/{email}/uid` and by `GET` or `POST /reg/{username}/server`. Before, these routes redirected to the core that answers, to `null/` or to a relative path.
+          x-pryv-error-ids:
+            - api-unavailable
           content:
             application/json:
               schema:
@@ -3072,20 +3105,22 @@ components:
         - `unknown-resource` (404): The resource can't be found.
         - `removed-method` (410): The resource or method has been removed from the API.
         - `too-many-results` (413): The `events.get` method in batch or websocket call yielded too many results. Call the API method directly, narrow the request scope or page the request.
-        - `payload-too-large` (413): The request is larger than the platform accepts: an attached file over the upload size limit, an oversized access request body, or an image with too many pixels to be previewed.
+        - `payload-too-large` (413): The request is larger than the platform accepts: an attached file or the JSON part of a multipart upload over the upload size limit (`uploads.maxSizeMb`, given as `data.limitMb`; a plain JSON body over it is answered `400 invalid-request-structure`), an oversized access request body, or an image with too many pixels to be previewed.
         - `missing-header` (400): A required HTTP header is missing, e.g. `Content-Type` on a request with a body, or the authorization header of a High-Frequency series call (answered `401` on a series query).
         - `unsupported-content-type` (415): The request's `Content-Type` is not one the method accepts (`application/json`, and for some methods `application/x-www-form-urlencoded` or `multipart/form-data`).
         - `unavailable-method` (451): The method is switched off on this platform (e.g. account auto-deletion, shared secrets).
-        - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead.
+        - `api-unavailable` (503): The server cannot serve the request right now, e.g. a feature that is not set up on this platform, or (from open-pryv.io 2.0.0-rc.87, PostgreSQL engine) a database statement of the request ran past the platform's time limit and was stopped. Nothing of a stopped statement is kept, so the same request can be retried; for an expensive read, narrowing the request (time range, streams, `limit`) is the better answer. A response already streaming when this happens is cut short instead. From open-pryv.io 2.0.0-rc.101 a streamed read (`events.get`, the audit reads) stopped this way inside a [batch call](https://pryv.github.io/reference-system/#methods-callBatch) or over socket.io gets this error in its own result too, as over plain HTTP (before, `unexpected-error`).
 
         **Multi-core platforms** (from open-pryv.io 2.0.0-rc.90): while the platform database changes leader, or when the core cannot reach it, a request that needs a platform read waits up to 3 seconds for an answer, then answers `503 api-unavailable` with `Retry-After: 2` instead of acting on a missing row (an invitation or a name read as invalid, a user read as unknown). This applies to the API methods, the routing of `/{username}/*` requests, the `/reg/*` routes and the adapter ingress; a platform write the cluster did not carry out answers the same (it was `500`). Send the request again after the delay: a leader change usually takes 1 to 2 seconds.
         - `unsupported-operation` (501): The data store holding the resource does not support this operation, e.g. creating a stream in a store without streams, or changing or deleting a read-only account event. Up to open-pryv.io 2.0.0-rc.89 this answer had the id `api-unavailable` (also with status 501); a client keying on that id with a 501 should accept `unsupported-operation` as well.
         - `user-account-relocated` (301): The user has relocated her account to another server. Both the `Location` header and the error's `data` contain the equivalent URL pointing to the physical server now hosting the user's account. This error can only occur between the moment the account is relocated and the moment your DNS is updated to point to the new server. So we're stretching the HTTP convention a little, in that the returned URL should not be used permanently (only until `{username}.pryv.me` points to the correct server again). It's up to you to decide whether to keep it for the duration of the session (if you use sessions), for a given time, etc.
         - `user-intervention-required` (402): The request cannot be served temporarily because the user's account has exceeded its limits. The user must log into her account and fix the issue.
         - `wrong-core` (421): **Multi-core deployments only.** The request reached a core that does not host the requested user account.
-        The error's `data.coreUrl` contains the correct API endpoint for this user. Clients MUST retry the
+        The error's `coreUrl` (`error.coreUrl`, next to `id` and `message`) contains the correct API endpoint for this user. Clients MUST retry the
         request directly against `coreUrl`. An HTTP redirect is not used because cross-origin redirects strip
         the `Authorization` header.
+
+        From open-pryv.io 2.0.0-rc.101, when the platform has no usable address for that core (none, or one that leads back to the core that answers, in any spelling), the answer carries no `coreUrl`: retry later. Before, `coreUrl` could name the core that answered, `null/` or an empty url.
         - `external-id-already-claimed` (409): An [external id](https://pryv.github.io/customer-resources/external-ids/) cannot be linked to the account. The error's `data` contains `namespace` and `reason`: `value-taken` when another account holds the id (the error never says which), `namespace-taken` when the account already holds another id in that namespace.
         - `external-id-mismatch` (400): An [auth request](https://pryv.github.io/reference-system/#auth-request) in `forced` mode cannot be accepted for this account. The error's `data` contains `namespace` and `reason`: `token-invalid` when the posted token does not belong to the posted username, `not-holder` when the account does not hold the request's external id (the error never says who does). The request stays `NEED_SIGNIN`.
         - `external-id-check-unavailable` (503): The core could not check who holds the external id of a `forced` [auth request](https://pryv.github.io/reference-system/#auth-request) (`data.reason` says why). The request stays `NEED_SIGNIN`; retry the acceptance.

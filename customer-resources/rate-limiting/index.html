@@ -182,7 +182,7 @@
 <td>2.0.0-rc.47</td>
 </tr>
 <tr>
-<td>Request body size: JSON bodies and each file of a multipart upload; at most 10 files per upload; an image declaring more than 100 million pixels gets no preview (<code dir="auto">413</code>)</td>
+<td>Request body size: a JSON body over the limit is refused <code dir="auto">400 invalid-request-structure</code>; each file of a multipart upload and its JSON part, <code dir="auto">413 payload-too-large</code> (<code dir="auto">data.limitMb</code>); at most 10 files per upload (<code dir="auto">400 invalid-request-structure</code> past it); an image declaring more than 100 million pixels gets no preview (<code dir="auto">413 payload-too-large</code>)</td>
 <td>every route; attachments; previews</td>
 <td><code dir="auto">uploads.maxSizeMb</code> (default 50), <code dir="auto">uploads.maxFiles</code>, <code dir="auto">eventFiles.previewsMaxInputPixels</code></td>
 <td>file count: 2.0.0-rc.47; pixels: 2.0.0-rc.50</td>
@@ -236,7 +236,7 @@
 <td>2.0.0-rc.90</td>
 </tr>
 <tr>
-<td>Idle connections: an HTTP connection with no traffic either way for 120 s is closed (a client that stopped reading no longer holds a database cursor); websockets are not affected</td>
+<td>Idle connections: an HTTP connection with no traffic either way for 120 s is closed (a client that stopped reading no longer holds a database cursor); websockets are not affected; from 2.0.0-rc.101 an <a href="/customer-resources/adapter-routes/">adapter route</a> whose <code dir="auto">idleTimeoutMs</code> is longer keeps its requests’ connections open that long</td>
 <td>every HTTP route</td>
 <td><code dir="auto">http.responseIdleTimeoutMs</code></td>
 <td>2.0.0-rc.90</td>
