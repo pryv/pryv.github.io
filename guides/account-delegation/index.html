@@ -284,6 +284,7 @@
 </tr>
 </tbody>
 </table>
+<p>From open-pryv.io 2.0.0-rc.102 this holds for <code dir="auto">events.update</code> too: a delegate token may not give an event one of these two types, nor update one the account’s owner wrote (its content, streams or type), with the same answer. A pending request is read again when its peer accepts, so an edited one could widen what the account grants without the delegation’s lineage.</p>
 <p>Accepting a CMC consent (<code dir="auto">consent/accept-cmc</code>) is not on this list: since open-pryv.io 2.0.0-rc.30 a delegate token may accept for the account it manages, and the grant records the delegation (see <a href="#consent-given-by-a-delegate">Consent given by a delegate</a>).</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="credentials-of-the-accounts-other-accesses">Credentials of the account’s other accesses</h3><a class="sl-anchor-link" href="#credentials-of-the-accounts-other-accesses"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Credentials of the account’s other accesses”</span></a></div>
 <p>A delegate token manages all the accesses of the controlled account, but it receives the credentials (<code dir="auto">token</code> and <code dir="auto">apiEndpoint</code>) of an access only for itself and for the accesses it created. The owner’s own tokens (login sessions, apps, shares) would otherwise be handed to the delegate and outlive the delegation. This applies to <a href="/reference/#get-accesses">accesses.get</a>, <a href="/reference/#get-one-access">accesses.getOne</a> (and its history), <a href="/reference/#update-access">accesses.update</a> and <a href="/reference/#check-app-authorization">accesses.checkApp</a>: the other accesses are returned without <code dir="auto">token</code> and <code dir="auto">apiEndpoint</code>, and <code dir="auto">accesses.checkApp</code> reports a <code dir="auto">matchingAccess</code> only for an app access the delegate created, so an authorization flow run by the delegate creates its own access (removed with the delegation).</p>
@@ -557,7 +558,7 @@
 <tr>
 <td>410</td>
 <td><code dir="auto">delegation-invite-expired</code></td>
-<td>The invite has expired. From 2.0.0-rc.99 an invite older than its 30 days is refused without calling the controlled account’s core and is removed.</td>
+<td>The invite has expired or the controlled account no longer holds it. From 2.0.0-rc.99 an invite older than its 30 days is refused without calling the controlled account’s core and is removed. From 2.0.0-rc.102 an invite the controlled account no longer holds (for example a cancel that did not reach this core) is removed the same way.</td>
 </tr>
 <tr>
 <td>400</td>
@@ -649,6 +650,7 @@
 </tbody>
 </table>
 <p>Withdraws a pending invite the controlled account sent. Because it removes a relationship record, it requires a genuine login (a delegate token cannot cancel invites). Result: <code dir="auto">HTTP 200 OK</code>, empty body.</p>
+<p>From open-pryv.io 2.0.0-rc.102, an invite cancelled (here, or with <a href="#remove-a-delegate">remove a delegate</a>) while the delegate accepts it leaves the delegate nothing: a delegate token it obtained meanwhile, the accesses granted with that token and the control access are removed with the invite. A <a href="#get-a-delegate-token">token request</a> that finds the relationship ended while it runs answers <code dir="auto">410 delegation-not-active</code> and keeps no token.</p>
 <p><strong>Errors</strong></p>
 <table>
 <thead>
@@ -781,7 +783,7 @@
 <tr>
 <td>410</td>
 <td><code dir="auto">delegation-not-active</code></td>
-<td>The relationship is no longer active on the controlled account (the local row is marked <code dir="auto">stale</code>).</td>
+<td>The relationship is no longer active on the controlled account (the local row is marked <code dir="auto">stale</code>; from 2.0.0-rc.102 also when the controlled account answers that the relationship ended, not only when it refuses the control credential), or it ended while the token was issued (no token is kept).</td>
 </tr>
 <tr>
 <td>503</td>
@@ -913,7 +915,7 @@
 <tr>
 <td>502</td>
 <td><code dir="auto">delegation-creation-failed</code></td>
-<td>Account creation failed; any partial state is rolled back.</td>
+<td>The account could not be created, or it was created but this account’s record of it could not be written (tried twice). From 2.0.0-rc.102, in the second case an account on the caller’s own core is removed (its username is free again, an invitation token it used is given back) and the message says it was not kept; an account created on another core is kept, with its relationship, and its owner can end that relationship.</td>
 </tr>
 <tr>
 <td>403</td>

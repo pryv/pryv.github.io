@@ -307,7 +307,7 @@ Parameters: clientId
 
 ### Replace an app's secret
 `POST /oauth-apps/{clientId}/rotate-secret`
-A new secret for a `client_secret_basic` application, answered **once**. At most 10 a day per client. A rotation keeps the app's review and badge.
+A new secret for a `client_secret_basic` application, answered **once**. At most 10 a day per client; from open-pryv.io 2.0.0-rc.102 a rotation that wrote nothing (refused or failed) does not count. A rotation keeps the app's review and bad
 Parameters: clientId, keepPreviousSeconds
 
 ### Set an app's testers
@@ -531,7 +531,7 @@ Parameters: username
 
 ### Cancel a sent invite
 `POST /delegations/delegates/{username}/cancel`
-Called by a controlled account to cancel a pending invite it sent to `{username}`. Because cancelling removes a relationship record, it requires a *genuine* direct login on the controlled account: a delegate token is refused.
+Called by a controlled account to cancel a pending invite it sent to `{username}`. Because cancelling removes a relationship record, it requires a *genuine* direct login on the controlled account: a delegate token is refused. From open-pryv
 Parameters: username
 
 ### List delegates

@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 21370eb
+  commit: 07c21c0
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -1286,7 +1286,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-operation`: The referenced stream is in the trash, and we prevent the recording of new events into trashed streams. Also answered for an event in an [account stream](https://pryv.github.io/customer-resources/system-streams/) that breaks its rules: the event names more than one account stream, or another stream next to it; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)). From 2.0.0-rc.100, also for more files than one event may carry (`data.maxAttachments`, 100 by default).
+            - `invalid-operation`: The referenced stream is in the trash, and we prevent the recording of new events into trashed streams. Also answered for an event in an [account stream](https://pryv.github.io/customer-resources/system-streams/) that breaks its rules: the event names more than one account stream, or another stream next to it; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)). From 2.0.0-rc.100, also for more files than one event may carry (`data.maxAttachments`, 100 by default). Also for an event in a stream of [account delegation](https://pryv.github.io/guides/account-delegation/) (`:_delegation:…`, the `:local:` form included) or of a `delegation/…` type, whatever the token (`data.id: 'delegation-reserved-stream'`), and for a `consent/request-cmc` or `consent/scope-update-cmc` event written with a token obtained through account delegation (`data.id: 'delegation-grant-requires-owner'`).
             - `invalid-event-type`: The type starts with `series:` but is not a known High-Frequency series type (`data.type`): free types cannot use that prefix.
             - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: a field is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas). `data.field` names it (`content`, `clientData`, `description`) and `data.maxBytes` gives the limit.
 
@@ -1506,7 +1506,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `invalid-operation`: The update turns a normal event into a High-Frequency series event or the reverse, or breaks the rules of an [account stream](https://pryv.github.io/customer-resources/system-streams/): the event would be in more than one account stream, or in another stream next to it; it would move from one account stream to another; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)).
+            - `invalid-operation`: The update turns a normal event into a High-Frequency series event or the reverse, or breaks the rules of an [account stream](https://pryv.github.io/customer-resources/system-streams/): the event would be in more than one account stream, or in another stream next to it; it would move from one account stream to another; the account field is not editable; the account field is the email (change it with [update account information](https://pryv.github.io/reference/#methods-account-account-update)). An event in a stream of [account delegation](https://pryv.github.io/guides/account-delegation/) is refused (`data.id: 'delegation-managed-resource'`). From 2.0.0-rc.102, also when the update would move the event into such a stream (`:_delegation:…`, the `:local:` form included) or give it a `delegation/…` type, whatever the token, the account's personal token included (`data.id: 'delegation-reserved-stream'`, as on [create event](https://pryv.github.io/reference/#methods-events-events-create)); and, with a token obtained through account delegation, when it would give an event the type `consent/request-cmc` or `consent/scope-update-cmc`, or change such an event the account's owner wrote (`data.id: 'delegation-grant-requires-owner'`).
             - `invalid-event-type`: The new type starts with `series:` but is not a known High-Frequency series type (`data.type`): free types cannot use that prefix.
             - `invalid-parameters-format`: Among other format errors, from 2.0.0-rc.100: a field is over its [size limit](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas). `data.field` names it (`content`, `clientData`, `description`) and `data.maxBytes` gives the limit. Judged on what would be stored (the merged `clientData`), and refused only when the update makes the field larger: an event already over the limit stays updatable.
 
@@ -1714,6 +1714,8 @@ paths:
           description: |-
             The file's content, with a **Digest** header with SHA-256 hash of the file, encoded in base64, `SHA-256=....` to check file integrity see [RFC3230](https://www.ietf.org/rfc/rfc3230.txt) and [RFC5843](https://datatracker.ietf.org/doc/html/rfc5843)
 
+            An attachment deleted while it is downloaded (PostgreSQL file storage, `storages.file.engine: postgresql`) fails the download from open-pryv.io 2.0.0-rc.103: `404 unknown-resource` when no byte was sent yet, otherwise a response cut before its `Content-Length`. Before, the server could end the response as if the file were complete. Check the `Digest` header against what you received.
+
             The file is always sent with `Content-Disposition: attachment`. Since open-pryv.io 2.0.0-rc.34, a file whose content type a browser executes or renders as a document (HTML, XHTML, SVG, XML, XSL, any `+xml` type, `multipart/x-mixed-replace`, JavaScript) is also sent with `Content-Security-Policy: sandbox; default-src 'none'`: opened on the API's origin, it cannot run scripts, load resources or call the API with the viewer's session. To display such a file, fetch its content and render it in your app's own sandbox. An SVG used as an `<img src>` is not affected.
           content:
             "*/*":
@@ -1812,7 +1814,7 @@ paths:
           required: false
           schema:
             type: number
-          description: "The desired width in pixels (alias: `width`). Rounded up to 256, 512, 768 or 1024 (the maximum); the height follows the image's aspect ratio."
+          description: "The desired width in pixels (alias: `width`). Rounded up to 256, 512, 768 or 1024 (the maximum); a value equal to one of these sizes is used as is (from open-pryv.io 2.0.0-rc.102; before, `w=256` gave the 512 preview). The height follows the image's aspect ratio."
         - in: query
           name: h
           required: false
@@ -2003,6 +2005,8 @@ paths:
           - All the values in every data point must conform to the type specification.
 
         If any part of the batch message is invalid, the entire batch is aborted and the returned result body identifies the error.
+
+        As with [add HF series data points](https://pryv.github.io/reference/#methods-hfs-hfs-add), a series stores one set of values per deltaTime: when two entries of a batch for the same event hold a point at the same deltaTime, the last one is kept. From open-pryv.io 2.0.0-rc.103 this holds on the PostgreSQL series engine too, which refused such a batch with `500 unexpected-error` before.
       requestBody:
         required: true
         content:
@@ -2835,7 +2839,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `forbidden`: Caller is not allowed to update the target (personal access, self-update, app-trying-to-update-a-non-managed-access, or shared caller).
+            - `forbidden`: Caller is not allowed to update the target (personal access, self-update, app-trying-to-update-a-non-managed-access, or shared caller). From open-pryv.io 2.0.0-rc.102 also when `permissions` holds a `forcedStreams` entry the access does not hold as sent (see [access](https://pryv.github.io/reference/#data-structure-access)): send it back as read, or leave it out.
           x-pryv-error-ids:
             - forbidden
           content:
@@ -2858,8 +2862,10 @@ paths:
             Specific errors:
 
             - `stale-resource`: The provided composite `{id}` does not match the current head's serial. Refetch via `accesses.getOne` and retry. From 2.0.0-rc.100 also when another update of the access was written at the same time (a CMC scope update included): the second one is refused and nothing of it is written, where both could be written under one serial before.
+            - `item-already-exists`: From open-pryv.io 2.0.0-rc.103: the new `name` (or `deviceName`) is that of another live access of the same type and device name, the answer [create access](https://pryv.github.io/reference/#methods-accesses-accesses-create) gives for the same pair. Nothing is written. Before, the update answered `500 unexpected-error` on PostgreSQL and wrote a second access with the same name on SQLite. An update that leaves `name`, `type` and `deviceName` as they are is not refused, so an access that already shares them with another one (written by an earlier release) can still be updated.
           x-pryv-error-ids:
             - stale-resource
+            - item-already-exists
           content:
             application/json:
               schema:
@@ -3300,7 +3306,7 @@ paths:
       description: |-
         Submits a draft of the application (an `oauth-app/draft` event of the app's stream, its content a registration) for the live row and for an app review.
 
-        - **An App Validated application** (its review stands): nothing is applied; the row gets `pending`, for a reviewer (a second submit replaces it). A draft that leaves the review digest unchanged (only fields the review does not cover, such as `contacts`) is applied at once without `pending`.
+        - **An App Validated application** (its review stands): nothing is applied; the row gets `pending`, for a reviewer (a second submit replaces it). A draft that leaves the review digest unchanged (only fields the review does not cover, such as `contacts` or `softwareId`) is applied at once without `pending`, unless the application is `suspended` or under `review` (from open-pryv.io 2.0.0-rc.102; before, it was applied there too).
         - **Otherwise** (Non-Validated, Publisher Validated, a withdrawn review): the draft is applied at once, its status unchanged, and `pending` asks for an app review (`requestReview: false` applies only). A `suspended` application or one under `review` is never changed by a submit: it only gets `pending`.
 
         An applied change adds a `statusLog` entry (`reason: developer-submit`, the reviewed `fields` changed). Never taken from a draft: the secret, the owner, the origin, the kind, the regions; a draft may not switch to or from `client_secret_basic`. Refused for a suspended publisher and without the current developer terms.
@@ -3448,7 +3454,7 @@ paths:
         - OAuth apps (developer API)
       x-pryv-method-ids:
         - oauthApps.rotateSecret
-      description: A new secret for a `client_secret_basic` application, answered **once**. At most 10 a day per client. A rotation keeps the app's review and badge.
+      description: A new secret for a `client_secret_basic` application, answered **once**. At most 10 a day per client; from open-pryv.io 2.0.0-rc.102 a rotation that wrote nothing (refused or failed) does not count. A rotation keeps the app's review and badge.
       parameters:
         - in: path
           name: clientId
@@ -6637,6 +6643,7 @@ paths:
       description: |-
         Requests the resetting of the user's password. An e-mail containing an expiring reset token (e.g. in a link) will be sent to the user.
         It goes to the account's (primary) email. From open-pryv.io 2.0.0-rc.99, an account that has none (it never had one, or its only address awaits verification) is answered as when the mail is sent, and no mail is attempted.
+        Each request replaces the account's earlier reset token: only the newest one resets the password. From open-pryv.io 2.0.0-rc.103 this holds for requests sent at the same moment on PostgreSQL too, where two such requests could each leave a valid token.
         This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
       x-pryv-trusted-only: true
       requestBody:
@@ -7026,7 +7033,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-invite-expired`: The invite has expired or is no longer valid on the controlled account. From 2.0.0-rc.99 an invite not answered within its 30 days is refused this way without calling the controlled account's core, and is removed: the controlled account invites again.
+            - `delegation-invite-expired`: The invite has expired or is no longer valid on the controlled account. From 2.0.0-rc.99 an invite not answered within its 30 days is refused this way without calling the controlled account's core, and is removed: the controlled account invites again. From 2.0.0-rc.102 an invite the controlled account no longer holds (for example a cancel that did not reach this core) is removed from this account's list too.
           x-pryv-error-ids:
             - delegation-invite-expired
           content:
@@ -7105,7 +7112,10 @@ paths:
         - Account delegation
       x-pryv-method-ids:
         - delegations.cancelInvite
-      description: "Called by a controlled account to cancel a pending invite it sent to `{username}`. Because cancelling removes a relationship record, it requires a *genuine* direct login on the controlled account: a delegate token is refused."
+      description: |-
+        Called by a controlled account to cancel a pending invite it sent to `{username}`. Because cancelling removes a relationship record, it requires a *genuine* direct login on the controlled account: a delegate token is refused.
+
+        From open-pryv.io 2.0.0-rc.102, an invite cancelled while the delegate accepts it leaves the delegate nothing: a delegate token it obtained meanwhile, the accesses granted with that token and the control access are removed with the invite. The same holds when [remove a delegate](https://pryv.github.io/reference/#methods-delegations-delegations-detachDelegate) ends a pending invite.
       parameters:
         - in: path
           name: username
@@ -7373,7 +7383,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-creation-failed`: The target core could not create the account. From 2.0.0-rc.96 the answer carries no `data.cause` (the detail is in the core's log).
+            - `delegation-creation-failed`: The target core could not create the account, or it created it but this account's record of it could not be written (tried twice). From 2.0.0-rc.96 the answer carries no `data.cause` (the detail is in the core's log). From 2.0.0-rc.102, in the second case an account on this account's own core is removed (its username is free again, an invitation token it used is given back) and the message says it was not kept; an account created on another core is kept, with its relationship, and its owner can end that relationship.
           x-pryv-error-ids:
             - delegation-creation-failed
           content:
@@ -7451,7 +7461,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `delegation-not-active`: The relationship is not active (for example it was detached on the controlled account).
+            - `delegation-not-active`: The relationship is not active (for example it was detached on the controlled account); this account's entry is marked `stale`. From 2.0.0-rc.102 this is also answered when the relationship ended while the token was issued (no token is kept), and the entry is marked `stale` when the controlled account answers that the relationship ended, not only when it refuses the control credential.
           x-pryv-error-ids:
             - delegation-not-active
           content:
@@ -7904,6 +7914,8 @@ components:
                   The set of names is closed. Since 2.0.0-rc.90, any other name is refused where permissions are submitted ([create access](https://pryv.github.io/reference/#methods-accesses-accesses-create), [update access](https://pryv.github.io/reference/#methods-accesses-accesses-update), [check app authorization](https://pryv.github.io/reference/#methods-accesses-accesses-checkApp), with `400 invalid-parameters-format`); an access that already holds such a name keeps it and works as before.
 
                   An access carrying `secretSharing`, `webhooks` or `accessCreation` as `forbidden` passes the entry on to every access it creates; asking for `allowed` on such a child is refused.
+
+                  **Forced streams.** An access migrated from a v1 platform may hold `{ "feature": "forcedStreams", "streams": [...] }` (its former tag permissions): its event reads are limited to events that are also in those streams. The entry is set by the server only: a request cannot ask for it. From open-pryv.io 2.0.0-rc.102 a shared access created or updated by an access holding forced streams gets the same entry (the union of its creator's), and reads show it. [Update access](https://pryv.github.io/reference/#methods-accesses-accesses-update) keeps the entry: the permissions may be sent back as read, or without it, but an entry the access does not hold as sent (a new one, changed streams, a `setting`) is refused with `403 forbidden`. Before that release a child access did not get it and could read events outside those streams: operators list such accesses with `bin/access-scope-audit.js` (read only) and recreate them, or update them with the access that created them.
               setting:
                 type: string
                 enum:
