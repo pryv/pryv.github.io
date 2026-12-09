@@ -208,7 +208,7 @@
 <li>before moving a core;</li>
 <li>on every core after a switch between cleartext and hashed PII mode. For a switch from hashed to cleartext, add <code dir="auto">--old-pepper</code> with the retired pepper.</li>
 </ul>
-<p><code dir="auto">bin/platform-pii-rotate.js</code> refreshes each core’s ids itself when it rotates the pepper.</p>
+<p><code dir="auto">bin/platform-pii-rotate.js</code> refreshes each core’s ids itself when it rotates the pepper (see <a href="/customer-resources/auth-sso/#pepper-rotation">Pepper rotation</a>, which also deletes the third-party sign-in bindings).</p>
 <p>In forced mode the core that holds the request asks the account’s home core whether the account holds the id, with the admin key (<code dir="auto">POST /system/ext-id/holds</code>, core to core, not audited). The cores must reach each other over https (unless <code dir="auto">cluster.allowInsecurePeerUrl</code>).</p>
 <p>The namespace rows, with their salts, are part of the platform backup of <a href="/customer-resources/backup/"><code dir="auto">bin/backup.js</code></a>. A lost salt orphans every id of its namespace. The index rows are not backed up: each core’s reconcile rebuilds them from its local table. A restore never overwrites a live namespace whose salt differs from the backup: it keeps the live one and reports it.</p>
 <p>From open-pryv.io 2.0.0-rc.60 the per-user backup also carries each account’s linked ids (namespace, blinded value, claim date). A restore links them again on the restoring core; an id another account holds by then stays with that account and is counted as lost in the restore report. The blinded values make a per-user backup as sensitive as a claim credential: keep it as you keep the platform backup.</p>
