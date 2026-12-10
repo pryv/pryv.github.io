@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: "4703074"
+  commit: 035b36d
 servers:
   - url: https://reg.{domain}
     description: "Register service (methods marked x-pryv-server: register)"
@@ -752,7 +752,7 @@ paths:
                     type: array
                     items:
                       type: object
-                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger); `managedData` (`none`, `erased` or `retained`: what became of the account's [managed data](https://pryv.github.io/reference-system/#managed-storage), from open-pryv.io 2.0.0-rc.97; absent on rows written by a core without the managed store or by an earlier release). Never a username, an email or account data."
+                    description: "One object per erased account: `userIdHash` and `usernameHash` (hex HMAC-SHA256 of the user id and of the lowercased username), `keyId` (the key they were made with), `startedAt` and `deletedAt` (milliseconds since the epoch), `trigger` (`holder`, `admin`, `date`, `inactivity`, `unfinished-registration`, `creation-undone` (a delegated account creation rolled back or undone), `ledger-replay`, or `unknown` for an erasure started by an earlier version; `unfinished-registration` from open-pryv.io 2.0.0-rc.90, `creation-undone` from 2.0.0-rc.104), `coreId`, `stepsCompleted`, `auditMode` (`erase` or `keep`), `attempts`, `serverVersion`, `v` (the record version); `restoredAt` when the account was restored since with `--restore-erased`; `firstDeletedAt` and `firstTrigger` when `bin/erasures.js --replay` erased again an account a storage restore brought back (the first erasure's date and trigger); `managedData` (`none`, `erased` or `retained`: what became of the account's [managed data](https://pryv.github.io/reference-system/#managed-storage), from open-pryv.io 2.0.0-rc.97; absent on rows written by a core without the managed store or by an earlier release). Never a username, an email or account data."
                   next:
                     type: string
                     description: The cursor of the next page, `null` on the last one.

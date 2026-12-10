@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: "4703074"
+  commit: 035b36d
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -679,7 +679,7 @@ paths:
       x-pryv-method-ids:
         - mfa.deactivate
       description: |-
-        Deactivate MFA for a given Pryv.io user.
+        Deactivate MFA for a given Pryv.io user. From open-pryv.io 2.0.0-rc.104, when an enrolment was active, the account's platform administrator sessions (if any) end on every core.
 
         Requires a personal token as [authorization](https://pryv.github.io/reference/#basics-authorization), obtained by the account's own [Login call](https://pryv.github.io/reference/#methods-auth-auth-login) (a delegated personal access is refused with `403 delegation-genuine-login-required`), and a step-up in the request body: `password` or `code` (see [Multi-factor authentication](https://pryv.github.io/reference/#multi-factor-authentication)). The step-up is required whether or not the account has an active enrolment. No other parameter is accepted.
       x-pryv-trusted-only: true
@@ -776,7 +776,7 @@ paths:
       x-pryv-method-ids:
         - mfa.recover
       description: |-
-        Deactivate MFA for a given Pryv.io user using a MFA recovery code.
+        Deactivate MFA for a given Pryv.io user using a MFA recovery code. From open-pryv.io 2.0.0-rc.104, the account's platform administrator sessions (if any) end on every core.
 
         This is useful when [Deactivate MFA](https://pryv.github.io/reference/#methods-mfa-mfa-deactivate) can not be used (in case of 2nd factor loss).
         Instead, requires a MFA recovery code (obtained when [confirming the MFA activation](https://pryv.github.io/reference/#methods-mfa-mfa-confirm)), as well as the account's username and password.
@@ -1016,6 +1016,8 @@ paths:
             **[Streams query](https://pryv.github.io/reference/#data-structure-streams-query)**: Object used for filtering events by complex streamIds relations.
 
             By default, all accessible events are returned regardless of their stream, except those of the [managed store](https://pryv.github.io/customer-resources/managed-storage/) (`:_managed:` streams, where the platform runs one), which are returned only when `streams` names them (or the store root `:_managed:`).
+
+            A streams query item names streams of ONE store (`["A", "B"]`, or `[":_audit:action-events.get"]`). To read several stores in one call, use one item per store, e.g. `[{"any": ["A"]}, {"any": [":_audit:action-events.get"]}]` (an array of stream ids is grouped per store for you). From open-pryv.io 2.0.0-rc.104, the events of all stores come back as one list, see `sortAscending`, `skip` and `limit`.
         - in: query
           name: tags
           required: false
@@ -1070,19 +1072,19 @@ paths:
           required: false
           schema:
             type: boolean
-          description: "If `true`, events will be sorted from oldest to newest. Default: false (sort descending)."
+          description: "If `true`, events will be sorted from oldest to newest. Default: false (sort descending). From open-pryv.io 2.0.0-rc.104, when the call reads several stores, the sort applies to the whole list, all stores together; on equal times, local events come first, then the other stores in the order the query names them."
         - in: query
           name: skip
           required: false
           schema:
             type: number
-          description: The number of items to skip in the results.
+          description: The number of items to skip in the results (from open-pryv.io 2.0.0-rc.104, the whole result, all stores together).
         - in: query
           name: limit
           required: false
           schema:
             type: number
-          description: The number of items to return in the results. A default value of 20 items is used if no other range limiting parameter is specified (`fromTime`, `toTime`).
+          description: The number of items to return in the results. A default value of 20 items is used if no other range limiting parameter is specified (`fromTime`, `toTime`). From open-pryv.io 2.0.0-rc.104 it is the total over all the stores read by the call (before, each store applied it on its own). To page, add `limit` (or the number of events received) to `skip`; a page shorter than `limit` is the last one.
         - in: query
           name: state
           required: false

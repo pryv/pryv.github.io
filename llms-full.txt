@@ -126,12 +126,12 @@ Parameters: code
 
 ### Deactivate MFA
 `POST /mfa/deactivate`
-Deactivate MFA for a given Pryv.io user. Requires a personal token as [authorization](#basics-authorization), obtained by the account's own [Login call](#methods-auth-auth-login) (a delegated personal access is refused with `403 delegation-
+Deactivate MFA for a given Pryv.io user. From open-pryv.io 2.0.0-rc.104, when an enrolment was active, the account's platform administrator sessions (if any) end on every core. Requires a personal token as [authorization](#basics-authorizat
 Parameters: password, code
 
 ### Recover MFA
 `POST /mfa/recover`
-Deactivate MFA for a given Pryv.io user using a MFA recovery code. This is useful when [Deactivate MFA](#methods-mfa-mfa-deactivate) can not be used (in case of 2nd factor loss). Instead, requires a MFA recovery code (obtained when [confirm
+Deactivate MFA for a given Pryv.io user using a MFA recovery code. From open-pryv.io 2.0.0-rc.104, the account's platform administrator sessions (if any) end on every core. This is useful when [Deactivate MFA](#methods-mfa-mfa-deactivate) c
 Parameters: recoveryCode
 
 ## Call batch
@@ -1163,7 +1163,7 @@ Parameters: username
 
 ## Deactivate a user's MFA
 `DELETE /system/users/{username}/mfa`
-Clears the user's multi-factor authentication. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `users:resetMfa`.
+Clears the user's multi-factor authentication. From open-pryv.io 2.0.0-rc.104. When one was enrolled, it also ends the account's administrator sessions on every core, and the account's earlier sign-ins with the second factor no longer count
 Parameters: username
 
 ## Update user platform fields
