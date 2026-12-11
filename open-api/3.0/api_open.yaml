@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 1f0c093
+  commit: 4e40c69
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -103,7 +103,7 @@ paths:
                     description: The root URL of the platform's account app (self-service account management, e.g. app-web-user-account), when the platform names one. The lib-js sign-in button uses it for its *Manage my account* link.
                   features:
                     type: object
-                    description: 'Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell "check your mailbox" from "ask the platform operator"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`; absent when the platform turned the feature off), and `managedStorage` (`true` when the platform runs a [managed store](https://pryv.github.io/customer-resources/managed-storage/), stream ids `:_managed:...`: the store is never included unless asked for, so an export tool reads it explicitly; from open-pryv.io 2.0.0-rc.97). An absent key means an older server: treat the capability as unknown.'
+                    description: "Capabilities of the platform, so clients need not probe for them. Among them: `noHF` (no high-frequency series), `contentQueries` (content queries on [events.get](https://pryv.github.io/reference/#get-events)), `mfa.methods` (active multi-factor methods), `emailVerification`, `cmcRequireVerifiedEmail` (`true` when the platform enforces consent offers that [require a verified email](https://pryv.github.io/guides/cross-account-messaging/#requiring-a-verified-email)), `passwordResetByEmail` (`true` when a [password-reset request](https://pryv.github.io/reference/#methods-account-account-requestPasswordReset) mails a reset link: the reset mail is switched on and mail is configured; the request answers the same either way, so a client can tell \"check your mailbox\" from \"ask the platform operator\"), `delegation` (`true` when [account delegation](https://pryv.github.io/guides/account-delegation/) is available: an auth page may then offer to grant an app access for an account the user controls), and `autoDeletion` (present when an account holder may [schedule the deletion of the account](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion): `triggers` (`date`, and `inactivity` where the platform records account use), `actions` (the actions a holder may choose: `delete` only where the holder may delete the account themselves; may be empty), `reminderLeadDays` (days before the deletion the reminders are sent, e.g. `[60, 30, 7, 1]`), `bounds` (`minDays`, `maxDays`, `minLeadDays`), `userOverride`, `allowUserOptOut` and `mailAvailable`, and from open-pryv.io 2.0.0-rc.106 `suspensionGraceDays` when the platform [suspends accounts before their erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure) (the days between the suspension and the erasure; absent when it erases at the deadline); absent when the platform turned the feature off), and `managedStorage` (`true` when the platform runs a [managed store](https://pryv.github.io/customer-resources/managed-storage/), stream ids `:_managed:...`: the store is never included unless asked for, so an export tool reads it explicitly; from open-pryv.io 2.0.0-rc.97), and `accessRequestPollChallenge` (`{ methods: ['S256'], required }`: the core takes a [poll proof](https://pryv.github.io/reference/#auth-request) (`pollChallenge`) on auth requests, and `required` is `true` when it refuses a request without one; the echo of each auth request stays the signal to rely on, as the cores of a platform may differ during an upgrade; from open-pryv.io 2.0.0-rc.106), and `accessRequestDecideProof` (`{ methods: ['S256'], required }`, for auth pages: the core takes a [decide proof](https://pryv.github.io/reference-system/#poll-access-request) (`Pryv-Decide-Challenge` on the auth page's first read, `Pryv-Decide-Verifier` on the decision), and `required` is `true` when it refuses a decision on a request no auth page claimed; the `decideChallengeMethod` echo of the claiming read stays the signal to rely on; from open-pryv.io 2.0.0-rc.106). An absent key means an older server: treat the capability as unknown."
                   meta:
                     $ref: "#/components/schemas/meta"
               examples:
@@ -1446,6 +1446,8 @@ paths:
       description: |-
         **events.update**: Modifies the event.
 
+        From open-pryv.io 2.0.0-rc.106, a [scope](https://pryv.github.io/reference/#scoped-subscriptions-websockets) the updated event leaves (other streams, type, content or `clientData`) is told of the update, as well as a scope it enters or still matches; before, only the scopes matching the event after the update were told.
+
         **hfs.update**: Similar to the standard [Update event](https://pryv.github.io/reference/#methods-events-events-update) method.
 
         You may update all non read-only fields, except `content` which is read-only for HF events.
@@ -2403,6 +2405,8 @@ paths:
         - If the stream is already in the trash, it will be irreversibly deleted with its descendants (if any). If events exist that refer to the deleted item(s), you must indicate how to handle them with the parameter `mergeEventsWithParent`.
 
         Since the deletion removes the whole subtree, an access other than a personal one needs a `manage` permission on every stream of the subtree (the stream and all its descendants), not only on the stream itself; with `mergeEventsWithParent=true` it also needs the right to create events on the parent stream, which receives them (`create-only`, `contribute` or `manage`). Otherwise the call answers `403 forbidden` and nothing is deleted.
+
+        From open-pryv.io 2.0.0-rc.106 the final deletion notifies the account's [scoped listeners](https://pryv.github.io/reference/#scoped-subscriptions-websockets) of the events it moves to the parent stream, detaches from the deleted streams or deletes (before, it sent the coarse `eventsChanged` only); above 100 events, the rest are announced by one stream-level notification per covering scope. A deletion without merge also lowers the account's `storageUsed.attachedFiles` by the files of the deleted events, as [delete event](https://pryv.github.io/reference/#methods-events-events-delete) does.
       parameters:
         - in: path
           name: id
@@ -4433,6 +4437,8 @@ paths:
         Stores a secret and returns a one-time key for it. The `key` is
         returned **once** and is not recoverable afterwards. Requires an
         access whose `secretSharing` feature permission is not `forbidden`.
+
+        From open-pryv.io 2.0.0-rc.106 an item created, consumed or discarded by a [retrieval](https://pryv.github.io/reference/#methods-shared-secrets-sharedSecrets-retrieve), or scrubbed at its expiry, sends `eventsChanged` and notifies the [scopes](https://pryv.github.io/reference/#scoped-subscriptions-websockets) that cover it (before, none of these notified). A notification never carries the item. Only the personal token and the creating access can scope on an access's items (`:_shared-secrets:<accessId>`, which exists once that access created its first item); a `*` scope never covers shared secrets, and a scope naming another access's items is refused (`forbidden`). The coarse `eventsChanged` reaches every unscoped listener of the account, including one whose access cannot read the item: it says only that some event changed.
       requestBody:
         required: true
         content:
@@ -5129,7 +5135,10 @@ paths:
         - Account management
       x-pryv-method-ids:
         - account.update
-      description: Modifies the user's account information, including the `emails` operations (see the errors below). Editable account fields can also be changed as events of the account streams.
+      description: |-
+        Modifies the user's account information, including the `emails` operations (see the errors below). Editable account fields can also be changed as events of the account streams.
+
+        From open-pryv.io 2.0.0-rc.106 each account field it writes (e.g. `:_system:language`, `:system:email`) and each entry of the emails container (`:_emails:`) its `emails` operations write notify the [scopes](https://pryv.github.io/reference/#scoped-subscriptions-websockets) covering them (before, only the coarse `eventsChanged` was sent); a removed address is told as a deletion. The coarse `eventsChanged` is sent once per call that wrote, after its last write (the `add`, `remove` and `resend` operations sent none before), and not when an `emails` operation is refused before any write.
       x-pryv-trusted-only: true
       requestBody:
         required: true
@@ -5982,9 +5991,11 @@ paths:
       x-pryv-method-ids:
         - account.getAutoDeletion
       description: |-
-        Returns the account's auto-deletion schedule: the policy in effect and where it comes from, the holder's own setting, the latest use of the account, the deletion date and the reminders. Requires a personal access token; a delegate's token may read it (but not [change it](https://pryv.github.io/reference/#methods-account-account-setAutoDeletion)). Reading it is a use of the account, like any call.
+        Returns the account's auto-deletion schedule: the policy in effect and where it comes from, the holder's own setting, the latest use of the account, the deletion date and the reminders. Requires a personal access token; a delegate's token may read it (but not [change it](https://pryv.github.io/reference/#methods-account-account-setAutoDeletion)). Reading it is a use of the account, like any call, except while the account is suspended.
 
         An account can be deleted at a date its holder chose, or after a period without use, chosen by the holder or preset by the platform. By default a platform has no preset: accounts are never deleted unless their holder asks. A platform preset covers only plain accounts that have an email address (not group accounts, not accounts under a delegation), and its clock starts the first time it applies to the account. Reminder mails are sent before the deletion (by default 60, 30, 7 and 1 day before), and no account is deleted less than the platform's minimum notice (by default 7 days) after its first notice. See [Account auto-deletion](https://pryv.github.io/customer-resources/account-auto-deletion/) for the platform settings.
+
+        From open-pryv.io 2.0.0-rc.106, a platform may set a grace period (`features.autoDeletion.suspensionGraceDays` in [service info](https://pryv.github.io/reference/#service-info)): at the deadline the account is then suspended (`suspended`, `eraseAt`) instead of erased, and erased at the end of the grace unless [reactivated](https://pryv.github.io/reference/#methods-account-account-reactivate). A suspended account still answers this method, on its HTTP route only (not in a [batch call](https://pryv.github.io/reference/#methods-callBatch) nor over socket.io).
 
         Available when [service info](https://pryv.github.io/reference/#service-info) advertises `features.autoDeletion`; otherwise both methods answer `unavailable-method`.
       x-pryv-trusted-only: true
@@ -5999,6 +6010,9 @@ paths:
                   autoDeletion:
                     type: object
                     properties:
+                      username:
+                        type: string
+                        description: The account's own username (from open-pryv.io 2.0.0-rc.106), answered to the account's own sessions.
                       effective:
                         type: object
                         properties:
@@ -6111,6 +6125,17 @@ paths:
                         items:
                           type: string
                         description: The actions the holder may choose (`delete` only where the holder may delete the account themselves); empty when none.
+                      suspended:
+                        type: boolean
+                        description: "From open-pryv.io 2.0.0-rc.106: `true` when the account is [suspended before its erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure). It then answers every call with `account-suspended`, except this method, [reactivate](https://pryv.github.io/reference/#methods-account-account-reactivate), signing in and out, until it is reactivated or erased at `eraseAt`. While suspended, the schedule shown (`deadline`, `deleteAt`) is the one that suspended it."
+                      suspendedAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when the account was suspended, `null` when it is not."
+                      eraseAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when a suspended account is erased unless reactivated, fixed at the suspension; `null` when it is not suspended."
                     description: The account's auto-deletion schedule. Times are [timestamps](https://pryv.github.io/reference/#data-structure-timestamp) (seconds).
                   meta:
                     $ref: "#/components/schemas/meta"
@@ -6249,6 +6274,9 @@ paths:
                   autoDeletion:
                     type: object
                     properties:
+                      username:
+                        type: string
+                        description: The account's own username (from open-pryv.io 2.0.0-rc.106), answered to the account's own sessions.
                       effective:
                         type: object
                         properties:
@@ -6361,6 +6389,17 @@ paths:
                         items:
                           type: string
                         description: The actions the holder may choose (`delete` only where the holder may delete the account themselves); empty when none.
+                      suspended:
+                        type: boolean
+                        description: "From open-pryv.io 2.0.0-rc.106: `true` when the account is [suspended before its erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure). It then answers every call with `account-suspended`, except this method, [reactivate](https://pryv.github.io/reference/#methods-account-account-reactivate), signing in and out, until it is reactivated or erased at `eraseAt`. While suspended, the schedule shown (`deadline`, `deleteAt`) is the one that suspended it."
+                      suspendedAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when the account was suspended, `null` when it is not."
+                      eraseAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when a suspended account is erased unless reactivated, fixed at the suspension; `null` when it is not suspended."
                     description: The account's auto-deletion schedule. Times are [timestamps](https://pryv.github.io/reference/#data-structure-timestamp) (seconds).
                   meta:
                     $ref: "#/components/schemas/meta"
@@ -6449,6 +6488,7 @@ paths:
 
             - `forbidden`: The request was not made with a personal access token.
             - `auto-deletion-delegate-refused`: The request was made with a delegate's token: only the account's own sign-in changes the setting.
+            - `account-suspended`: From open-pryv.io 2.0.0-rc.106: the account is suspended before its erasure; [reactivate](https://pryv.github.io/reference/#methods-account-account-reactivate) it first.
             - `auto-deletion-password-required`: The change arms a schedule or brings the deletion nearer: send the account password in `password`.
             - `auto-deletion-wrong-password`: The password does not match; nothing was changed.
             - `auto-deletion-opt-out-not-allowed`: `never` while a platform preset covers the account, on a platform that does not allow opting out (`allowUserOptOut: false`).
@@ -6457,6 +6497,7 @@ paths:
           x-pryv-error-ids:
             - forbidden
             - auto-deletion-delegate-refused
+            - account-suspended
             - auto-deletion-password-required
             - auto-deletion-wrong-password
             - auto-deletion-opt-out-not-allowed
@@ -6484,6 +6525,243 @@ paths:
             Specific errors:
 
             - `unavailable-method`: The platform has turned the feature off.
+          x-pryv-error-ids:
+            - unavailable-method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        default:
+          $ref: "#/components/responses/usual-errors"
+      security:
+        - tokenHeader: []
+        - tokenQuery: []
+  /account/auto-deletion/reactivate:
+    post:
+      operationId: account.reactivate
+      summary: Reactivate
+      tags:
+        - Account management
+      x-pryv-method-ids:
+        - account.reactivate
+      description: |-
+        From open-pryv.io 2.0.0-rc.106. Lifts the suspension of an account [suspended before its erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure) (`suspended: true` in [get auto-deletion](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion)). Requires a personal access token; no password, since it only moves the erasure later. Signing in alone does not reactivate an account: call this method once signed in. A suspended account answers it on its HTTP route only (not in a [batch call](https://pryv.github.io/reference/#methods-callBatch) nor over socket.io).
+
+        The schedule restarts from now: an `inactivity` schedule with its full period and reminders; a date the holder chose has passed, so that setting is removed (`reactivated.dateCleared: true`) and the platform's policy applies afresh (its preset, or none). A delegate's token may reactivate an `inactivity` schedule, not a date the holder chose. The change is confirmed by a mail to the account's address. A successful reactivation counts as use of the account. The call answers after about half a second (more when an erasure record exists; it checks that the suspension was not written back meanwhile): show it as pending. Answers the schedule, as [get auto-deletion](https://pryv.github.io/reference/#methods-account-account-getAutoDeletion) does, with `reactivated`.
+      x-pryv-trusted-only: true
+      responses:
+        "200":
+          description: 200 OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  autoDeletion:
+                    type: object
+                    properties:
+                      username:
+                        type: string
+                        description: The account's own username (from open-pryv.io 2.0.0-rc.106), answered to the account's own sessions.
+                      effective:
+                        type: object
+                        properties:
+                          source:
+                            type: string
+                            enum:
+                              - user
+                              - operator
+                              - none
+                            description: "`user`: the holder's own setting; `operator`: the platform's preset; `none`: neither, the account is not scheduled for deletion (`mode` is then `never`)."
+                          mode:
+                            type: string
+                            enum:
+                              - never
+                              - date
+                              - inactivity
+                            description: "`date`: deletion at a fixed instant; `inactivity`: deletion after a period without use; `never`: no deletion."
+                          date:
+                            allOf:
+                              - $ref: "#/components/schemas/timestamp"
+                            description: 'With `mode: "date"`: the instant of the deletion.'
+                          inactivityDays:
+                            type: number
+                            description: 'With `mode: "inactivity"`: the period without use, in days.'
+                          action:
+                            type: string
+                            enum:
+                              - delete
+                              - transfer
+                            description: What happens at the deadline. Only `delete` is offered today; `transfer` is to come.
+                        description: The policy in effect for the account.
+                      setting:
+                        type: object
+                        nullable: true
+                        description: "The holder's own setting, `null` when the account follows the platform's policy: `mode`, `date` or `inactivityDays` as in `effective`, `action`, `acknowledgedNoReminders` (`true` when it was set on an account that cannot receive reminders) and `updatedAt` (when it was last changed)."
+                      lastActivity:
+                        type: object
+                        properties:
+                          personal:
+                            type: number
+                            nullable: true
+                            description: Latest use of the account's personal accesses (its own sign-ins), `null` when none was used.
+                          app:
+                            type: number
+                            nullable: true
+                            description: Latest use of the account's app accesses (an app a delegate granted included), reported even where it does not count as use.
+                          delegate:
+                            type: number
+                            nullable: true
+                            description: "Latest use of the own token of a [delegate](https://pryv.github.io/reference/#methods-delegations) of the account: it counts as use of the account."
+                          max:
+                            type: number
+                            nullable: true
+                            description: "The latest use that counts. It never moves backwards: deleting an access does not make the account look unused for longer."
+                          by:
+                            type: string
+                            enum:
+                              - owner
+                              - delegate
+                            nullable: true
+                            description: "Who used the account last, among the uses that count: the holder or a delegate."
+                        description: "The latest use of the account, the clock of the `inactivity` mode. A sign-in counts, and so does every call made with a personal access: the holder's own, or a delegate's. Calls made with app accesses count only where the platform says so (`account.autoDeletion.inactivity.countAppUse`, off by default): an app syncing in the background is not the holder using the account. Calls made with shared accesses never count."
+                      deadline:
+                        type: number
+                        nullable: true
+                        description: The deletion date the policy sets, which the reminders count down to; `null` when nothing is scheduled. In `inactivity` mode it moves with every use of the account.
+                      deleteAt:
+                        type: number
+                        nullable: true
+                        description: "When the account is actually due for deletion: the deadline, or later when the minimum notice holds the deletion back (no account is deleted less than the platform's minimum notice, by default 7 days, after its first notice)."
+                      deadlineReason:
+                        type: string
+                        enum:
+                          - date
+                          - inactivity
+                          - minimum-notice
+                        nullable: true
+                        description: "What sets `deleteAt`: the chosen date, the period without use, or the minimum notice."
+                      nextReminderAt:
+                        type: number
+                        nullable: true
+                        description: When the next reminder mail is due, `null` when none is left.
+                      remindersSent:
+                        type: array
+                        items:
+                          type: object
+                        description: The reminders sent for the current deadline, each `{ leadDays, at }` (how many days before the deadline it was due, and when it was sent). Empty when the deadline moved since.
+                      blocked:
+                        type: object
+                        nullable: true
+                        description: "`{ reason, at }` when the schedule is held: `reason` is `no-email` when the account lost its email address under a setting made without `acknowledgeNoReminders` (the schedule resumes once an address is set again), or names the check that refused the deletion (the same checks as a direct account deletion, for example an account controlling a delegated account that has no email address). `null` otherwise."
+                      mail:
+                        type: string
+                        enum:
+                          - available
+                          - no-email
+                          - not-configured
+                        description: "Whether reminders can reach the account: `no-email` when it has no email address, `not-configured` when the platform sends no mail."
+                      bounds:
+                        type: object
+                        description: "What the holder may choose: `minDays` and `maxDays` (the range of `inactivityDays`), `minLeadDays` (how many days from now a `date` must be at least)."
+                      userOverride:
+                        type: boolean
+                        description: Whether the holder may choose a date or a period.
+                      allowUserOptOut:
+                        type: boolean
+                        description: Whether the holder may set `never` while a platform preset covers the account.
+                      actions:
+                        type: array
+                        items:
+                          type: string
+                        description: The actions the holder may choose (`delete` only where the holder may delete the account themselves); empty when none.
+                      suspended:
+                        type: boolean
+                        description: "From open-pryv.io 2.0.0-rc.106: `true` when the account is [suspended before its erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure). It then answers every call with `account-suspended`, except this method, [reactivate](https://pryv.github.io/reference/#methods-account-account-reactivate), signing in and out, until it is reactivated or erased at `eraseAt`. While suspended, the schedule shown (`deadline`, `deleteAt`) is the one that suspended it."
+                      suspendedAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when the account was suspended, `null` when it is not."
+                      eraseAt:
+                        type: number
+                        nullable: true
+                        description: "From open-pryv.io 2.0.0-rc.106: when a suspended account is erased unless reactivated, fixed at the suspension; `null` when it is not suspended."
+                    description: The account's auto-deletion schedule. Times are [timestamps](https://pryv.github.io/reference/#data-structure-timestamp) (seconds).
+                  reactivated:
+                    type: object
+                    description: "`dateCleared`: `true` when the holder's own date was removed (it had passed), `false` otherwise."
+                  meta:
+                    $ref: "#/components/schemas/meta"
+              examples:
+                reactivating-an-account-suspended-after-one-year:
+                  value:
+                    autoDeletion:
+                      username: chuangzi
+                      effective:
+                        source: user
+                        mode: inactivity
+                        inactivityDays: 365
+                        action: delete
+                      setting:
+                        mode: inactivity
+                        inactivityDays: 365
+                        action: delete
+                        updatedAt: 1701129600
+                      lastActivity:
+                        personal: 1703721600
+                        app: null
+                        delegate: null
+                        max: 1703721600
+                        by: owner
+                      deadline: 1767225600
+                      deleteAt: 1767225600
+                      deadlineReason: inactivity
+                      nextReminderAt: 1762041600
+                      remindersSent: []
+                      blocked: null
+                      mail: available
+                      bounds:
+                        minDays: 90
+                        maxDays: 3650
+                        minLeadDays: 14
+                      userOverride: true
+                      allowUserOptOut: true
+                      actions:
+                        - delete
+                      suspended: false
+                      suspendedAt: null
+                      eraseAt: null
+                    reactivated:
+                      dateCleared: false
+        "400":
+          description: |-
+            Specific errors:
+
+            - `invalid-operation`: `data.reason`: `not-suspended` (the account is not suspended), or `erasure-in-progress` (the erasure has started; it cannot be stopped).
+          x-pryv-error-ids:
+            - invalid-operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "403":
+          description: |-
+            Specific errors:
+
+            - `forbidden`: The request was not made with a personal access token.
+            - `auto-deletion-delegate-refused`: The request was made with a delegate's token and the account was suspended at a date its holder chose: only the account's own sign-in reactivates it.
+          x-pryv-error-ids:
+            - forbidden
+            - auto-deletion-delegate-refused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/error-response"
+        "451":
+          description: |-
+            Specific errors:
+
+            - `unavailable-method`: The platform has turned account auto-deletion off.
           x-pryv-error-ids:
             - unavailable-method
           content:
@@ -6771,6 +7049,8 @@ paths:
         Marks an email address of the account as verified, with the token mailed to that address when it was added or resent through the `emails` operations of [update account information](https://pryv.github.io/reference/#methods-account-account-update). The mailed link opens the page set by the platform (`auth.emailVerificationPageURL`) with the `verifyToken` and `username` query parameters; that page calls this method. See the [email verification guide](https://pryv.github.io/guides/email-verification/).
 
         From open-pryv.io 2.0.0-rc.99 the mail also carries a short code, `XXXX-XXXX`, which this method accepts as `code` (see [the short code](https://pryv.github.io/guides/email-verification/#the-short-code)). Exactly one of `token` and `code` is expected. A code works once and expires with the link; it dies after `account.emailVerification.codeMaxAttempts` (5) wrong tries, and after `codeFailuresPerDay` (10) wrong tries on one address of the account within a day, codes for that address are refused until the day has passed (the link still works). Verifying by link or by code ends both.
+
+        From open-pryv.io 2.0.0-rc.106 the entry it marks verified notifies the [scopes](https://pryv.github.io/reference/#scoped-subscriptions-websockets) covering the emails container (`:_emails:`, which only the personal token can name in a scope); when that entry is the primary address, its `verification/email` event also notifies the scopes covering `:system:email`.
 
         No access token: the mailed token or code is the credential. This method requires that the `appId` and `Origin` (or `Referer`) header comply with the [trusted app verification](https://pryv.github.io/reference/#basics-trusted-apps-verification).
       x-pryv-trusted-only: true
@@ -8315,6 +8595,8 @@ components:
 
         The returned events will be those matching all of the provided criteria.
 
+        `all` and `not` only narrow `any`. From open-pryv.io 2.0.0-rc.105, a query whose `any` part resolves to no stream (every id it names is also in `not`, or is trashed while the query does not ask for trashed streams) matches nothing, whatever its `all` part names (in an array of queries, such a group matches nothing and the other groups keep their matches). The same holds for the queries of socket.io and webhook scopes.
+
         **Example:**
 
         To select all the events that are in `activity` or `nutrition`, tagged in `health`, but not in `private`:
@@ -8424,6 +8706,7 @@ components:
         - `invalid-access-token` (401): The access token is missing or invalid.
         - `forbidden` (403): The given access token does not grant permission for this operation. See [accesses](https://pryv.github.io/reference/#data-structure-access) for more details about accesses and permissions.
         - `quota-exceeded` (403): From open-pryv.io 2.0.0-rc.100: the account reached one of the quotas its platform sets. `data.quota` is `events`, `attachmentBytes` or `accesses`, `data.limit` the value set. It is not a missing permission: retrying or asking for more permissions does not help; something must be deleted, or the operator asked. Only creations get it (an event, an attached file, an access, and an event turned into another one while the account is above its quota); reads, updates, deletions and sign-ins keep working. See [Stored sizes and account quotas](https://pryv.github.io/customer-resources/rate-limiting/#stored-sizes-and-account-quotas).
+        - `account-suspended` (403): From open-pryv.io 2.0.0-rc.106: the account is [suspended before its erasure](https://pryv.github.io/customer-resources/account-auto-deletion/#suspension-before-erasure) and refuses every call made with one of its accesses (personal, delegate, app, shared, OAuth session), over every transport. To a personal access, `data.eraseAt` gives when the account is erased unless reactivated. Its holder signs in and calls [reactivate](https://pryv.github.io/reference/#methods-account-account-reactivate); retrying or asking for more permissions does not help. An unknown token or an expired session keeps its own error.
         - `unknown-resource` (404): The resource can't be found.
         - `removed-method` (410): The resource or method has been removed from the API.
         - `too-many-results` (413): The `events.get` method in batch or websocket call yielded too many results. Call the API method directly, narrow the request scope or page the request.
@@ -8454,6 +8737,7 @@ components:
         - invalid-access-token
         - forbidden
         - quota-exceeded
+        - account-suspended
         - unknown-resource
         - removed-method
         - too-many-results
