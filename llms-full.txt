@@ -993,6 +993,39 @@ Parameters: key, ifRev
 From open-pryv.io 2.0.0-rc.100. Copies the local values of the named keys on the core that answers (its files, environment and command line) into the platform store, for each key that has no row yet: the API form of `node bin/platform-confi
 Parameters: keys
 
+# Per-core configuration
+From open-pryv.io 2.0.0-rc.107. The values of **one core** held in the platform store, as rows of that core (`core-config/<coreId>/<key>`): a core reads its own row of a key over the platform row, which it reads over its files and environme
+
+## List a core's configuration rows
+`GET /system/admin/core-config/{coreId}`
+From open-pryv.io 2.0.0-rc.107. Every key a row of this core may hold, with what this core reads and where it comes from. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read
+Parameters: coreId
+
+## List the history of a core's configuration rows
+`GET /system/admin/core-config/{coreId}/history`
+From open-pryv.io 2.0.0-rc.107. The last 100 changes of this core's rows, newest first. Not audited. A change is reverted by writing its `before` value back with [Set a core's configuration row](#set-a-cores-configuration-row), or [deleting
+Parameters: coreId
+
+## Get a core's configuration row
+`GET /system/admin/core-config/{coreId}/{key}`
+From open-pryv.io 2.0.0-rc.107. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:read`.
+Parameters: coreId, key
+
+## Set a core's configuration row
+`PUT /system/admin/core-config/{coreId}/{key}`
+From open-pryv.io 2.0.0-rc.107. Writes this core's row of the key. This core reads it at once; a key with `appliesAt: restart` when [its workers restart](#restart-a-cores-workers), `host-restart` when the service restarts on its host. The c
+Parameters: coreId, key, value, ifRev, validateOnly
+
+## Delete a core's configuration row
+`DELETE /system/admin/core-config/{coreId}/{key}`
+From open-pryv.io 2.0.0-rc.107. Removes this core's row of the key: the core reads the platform row, else its files, again. The row of a key this release does not know (left by a newer release, or stale) can be removed too, as a sensitive, 
+Parameters: coreId, key, ifRev
+
+## Seed a core's configuration rows from its files
+`POST /system/admin/core-config/{coreId}/seed`
+From open-pryv.io 2.0.0-rc.107. Copies the local values of the named keys on this core (its files, environment and command line) into rows of this core, for each key that has no row yet. Each key meets the refusals of a write of that key (l
+Parameters: coreId, keys
+
 # OAuth app review
 From open-pryv.io 2.0.0-rc.92. The review acts of `bin/oauth-client.js` and the decisions about app publishers, over HTTP. None asks for a second factor; none is break-glass. These permissions come only from grants at scope `platform` or `r
 
