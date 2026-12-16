@@ -986,7 +986,7 @@ Parameters: key, value, ifRev, validateOnly
 ## Delete a platform configuration key
 `DELETE /system/admin/platform-config/{key}`
 Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor and, from 2.0.0-rc.99, `config:security`
-Parameters: key, ifRev
+Parameters: key, ifRev, force
 
 ## Seed the platform configuration from a core's files
 `POST /system/admin/platform-config/seed`
@@ -1019,7 +1019,7 @@ Parameters: coreId, key, value, ifRev, validateOnly
 ## Delete a core's configuration row
 `DELETE /system/admin/core-config/{coreId}/{key}`
 From open-pryv.io 2.0.0-rc.107. Removes this core's row of the key: the core reads the platform row, else its files, again. The row of a key this release does not know (left by a newer release, or stale) can be removed too, as a sensitive, 
-Parameters: coreId, key, ifRev
+Parameters: coreId, key, ifRev, force
 
 ## Seed a core's configuration rows from its files
 `POST /system/admin/core-config/{coreId}/seed`

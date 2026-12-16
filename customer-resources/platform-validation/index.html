@@ -156,6 +156,7 @@
 <ul>
 <li>Every core must run rqlited on the same Raft port (default 4002) and the port must be open between cores.</li>
 <li>The <code dir="auto">lsc.${DOMAIN}</code> A record must list <strong>every</strong> core’s IP — rqlited uses it for peer discovery.</li>
+<li>DNSless multi-core (no <code dir="auto">dns.domain</code>, from open-pryv.io 2.0.0-rc.108): a new core joins through <code dir="auto">storages.engines.rqlite.joinAddresses</code> (written from its join bundle). A first join that failed leaves <code dir="auto">join-pending</code> in the rqlite data dir and is retried at the next start; check that the issuing core is up and its <code dir="auto">core.ip</code> reaches its Raft port. See <a href="/customer-resources/single-node-to-cluster/#how-a-dnsless-core-joins-the-raft-cluster">How a DNSless core joins the Raft cluster</a>.</li>
 <li>Inspect rqlite’s local status: <code dir="auto">curl http://localhost:4001/status</code> on each core. The <code dir="auto">raft</code> block should agree on a single leader.</li>
 <li>Full troubleshooting: <a href="https://rqlite.io/docs/">rqlite.io documentation</a>.</li>
 </ul>
