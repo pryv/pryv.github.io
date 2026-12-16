@@ -486,7 +486,7 @@ Returns the account's auto-deletion schedule: the policy in effect and where it 
 ### Set auto-deletion
 `PUT /account/auto-deletion`
 Sets when the account is deleted. Requires a personal access token of the account's own sign-in: a delegate's token is refused, even with the password. Answers the schedule under the new setting, as [get auto-deletion](#methods-account-acco
-Parameters: mode, date, inactivityDays, action, acknowledgeNoReminders, password
+Parameters: mode, date, inactivityDays, action, transfer, acknowledgeNoReminders, password
 
 ### Reactivate
 `POST /account/auto-deletion/reactivate`
@@ -500,6 +500,16 @@ Returns the settings of a [group account](/guides/group-accounts/): what a membe
 `PUT /account/group-settings`
 Sets what a member's chat reply discloses to the patient, for a [group account](/guides/group-accounts/). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delegate administrator's; a membership, an 
 Parameters: memberAttribution
+
+### Claim a transferred account
+`POST /account/auto-deletion/transfer-claim`
+Claims an account its holder set to be transferred, with the token of the claim link mailed to the beneficiary (no access token: the link is the credential). Called on the core of the account being transferred (the username in the link), wi
+Parameters: appId, token, claimant
+
+### Decline a transfer
+`POST /account/auto-deletion/transfer-decline`
+Declines a transfer, with the token of the decline link mailed to the beneficiary (no access token: the link is the credential). Not available inside a batch call; same trusted app verification as [claim](#methods-account-account-transferCl
+Parameters: appId, token
 
 ### Request password reset
 `POST /account/request-password-reset`
@@ -684,7 +694,7 @@ Support actions on an account's [auto-deletion](/customer-resources/account-auto
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
 Parameters: username, reason, removeSetting
 
 ### Erasures
