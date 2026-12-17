@@ -486,7 +486,7 @@ Returns the account's auto-deletion schedule: the policy in effect and where it 
 ### Set auto-deletion
 `PUT /account/auto-deletion`
 Sets when the account is deleted. Requires a personal access token of the account's own sign-in: a delegate's token is refused, even with the password. Answers the schedule under the new setting, as [get auto-deletion](#methods-account-acco
-Parameters: mode, date, inactivityDays, action, transfer, acknowledgeNoReminders, password
+Parameters: mode, date, inactivityDays, action, acknowledgeNoReminders, password
 
 ### Reactivate
 `POST /account/auto-deletion/reactivate`
@@ -500,16 +500,6 @@ Returns the settings of a [group account](/guides/group-accounts/): what a membe
 `PUT /account/group-settings`
 Sets what a member's chat reply discloses to the patient, for a [group account](/guides/group-accounts/). From open-pryv.io 2.0.0-rc.99. Requires a personal access token: the account owner's, or a delegate administrator's; a membership, an 
 Parameters: memberAttribution
-
-### Claim a transferred account
-`POST /account/auto-deletion/transfer-claim`
-Claims an account its holder set to be transferred, with the token of the claim link mailed to the beneficiary (no access token: the link is the credential). Called on the core of the account being transferred (the username in the link), wi
-Parameters: appId, token, claimant
-
-### Decline a transfer
-`POST /account/auto-deletion/transfer-decline`
-Declines a transfer, with the token of the decline link mailed to the beneficiary (no access token: the link is the credential). Not available inside a batch call; same trusted app verification as [claim](#methods-account-account-transferCl
-Parameters: appId, token
 
 ### Request password reset
 `POST /account/request-password-reset`
@@ -694,7 +684,7 @@ Support actions on an account's [auto-deletion](/customer-resources/account-auto
 
 #### Stop a pending deletion
 `POST /system/admin/auto-deletion/clear`
-For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted or transferred. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, remi
+For a holder who cannot sign in in time (in hospital, travelling) and whose account is about to be deleted. By default the schedule **restarts**: its clock starts again from now, as a sign-in would, with its full period, reminders and minim
 Parameters: username, reason, removeSetting
 
 ### Erasures
@@ -1024,12 +1014,12 @@ Parameters: coreId, key
 ## Set a core's configuration row
 `PUT /system/admin/core-config/{coreId}/{key}`
 From open-pryv.io 2.0.0-rc.107. Writes this core's row of the key. This core reads it at once; a key with `appliesAt: restart` when [its workers restart](#restart-a-cores-workers), `host-restart` when the service restarts on its host. The c
-Parameters: coreId, key, value, ifRev, validateOnly
+Parameters: coreId, key, value, ifRev, validateOnly, clearSecrets
 
 ## Delete a core's configuration row
 `DELETE /system/admin/core-config/{coreId}/{key}`
 From open-pryv.io 2.0.0-rc.107. Removes this core's row of the key: the core reads the platform row, else its files, again. The row of a key this release does not know (left by a newer release, or stale) can be removed too, as a sensitive, 
-Parameters: coreId, key, ifRev, force
+Parameters: coreId, key, ifRev, force, clearSecrets
 
 ## Seed a core's configuration rows from its files
 `POST /system/admin/core-config/{coreId}/seed`
