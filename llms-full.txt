@@ -187,7 +187,7 @@ Trashes or deletes the specified event, depending on its current state: - If the
 Parameters: id
 
 ## HF events
-Methods to manipulate high-frequency data through HF events and [HF series](#data-structure-high-frequency-series).
+Methods to manipulate high-frequency data through HF events and [HF series](#data-structure-high-frequency-series). From 2.0.0-rc.110, reading or adding the series data points of an event in the internal streams of cross-account messaging o
 
 ### Create HF event
 `POST /events`
@@ -225,7 +225,7 @@ Parameters: parentId, state, includeDeletionsSince
 
 ### Create stream
 `POST /streams`
-Creates a new stream.
+Creates a new stream. From 2.0.0-rc.110, no access, the personal one included, creates a stream under the internal streams of cross-account messaging or account delegation (`:_cmc:_internal…`, `:_delegation:_internal…`), whether account del
 
 ### Update stream
 `PUT /streams/{id}`
@@ -981,12 +981,12 @@ Parameters: key
 ## Set a platform configuration key
 `PUT /system/admin/platform-config/{key}`
 Writes the value for every core. The core that served the call reads it at once, the others within `platform.configPollSeconds` (15); a key with `appliesAt: restart` is read again when each core's workers start ([Restart a core's workers](#
-Parameters: key, value, ifRev, validateOnly
+Parameters: key, value, ifRev, validateOnly, clearSecrets
 
 ## Delete a platform configuration key
 `DELETE /system/admin/platform-config/{key}`
 Removes the stored value: each core reads its configuration files again. A key this release does not know (a row left by a newer release) can be deleted too, and is treated as needing a second factor and, from 2.0.0-rc.99, `config:security`
-Parameters: key, ifRev, force
+Parameters: key, ifRev, force, clearSecrets
 
 ## Seed the platform configuration from a core's files
 `POST /system/admin/platform-config/seed`
@@ -1025,6 +1025,24 @@ Parameters: coreId, key, ifRev, force, clearSecrets
 `POST /system/admin/core-config/{coreId}/seed`
 From open-pryv.io 2.0.0-rc.107. Copies the local values of the named keys on this core (its files, environment and command line) into rows of this core, for each key that has no row yet. Each key meets the refusals of a write of that key (l
 Parameters: coreId, keys
+
+# Third-party sign-in providers
+From open-pryv.io 2.0.0-rc.110. The [third-party sign-in](/customer-resources/auth-sso/) providers of **one core**, held in the platform store as the row of that core `sso.providers` (a secret, sealed under the core's `core.secretsKey`), on
+
+## List a core's sign-in providers
+`GET /system/admin/sso/{coreId}/providers`
+From open-pryv.io 2.0.0-rc.110. The stored providers of this core, those it runs, and the callback URL to register at each provider. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `
+Parameters: coreId
+
+## Set a core's sign-in provider
+`PUT /system/admin/sso/{coreId}/providers/{id}`
+From open-pryv.io 2.0.0-rc.110. Adds a provider, or changes one, in this core's row (the row is created with the first provider). **The client secret may be left out only to change a provider whose issuer stays**: the stored one is then kep
+Parameters: coreId, id, issuer, clientId, clientSecret, label, ifRev
+
+## Delete a core's sign-in provider
+`DELETE /system/admin/sso/{coreId}/providers/{id}`
+From open-pryv.io 2.0.0-rc.110. Removes one provider from this core's row; removing the last one removes the row, and the providers of the core's files apply again at the next start of its workers. The refusals of [Set a core's sign-in prov
+Parameters: coreId, id, ifRev
 
 # OAuth app review
 From open-pryv.io 2.0.0-rc.92. The review acts of `bin/oauth-client.js` and the decisions about app publishers, over HTTP. None asks for a second factor; none is break-glass. These permissions come only from grants at scope `platform` or `r
@@ -1160,6 +1178,15 @@ From open-pryv.io 2.0.0-rc.93. The telemetry settings held in the platform store
 `PUT /system/admin/observability`
 Writes the given fields for every core (`null` removes a stored value). `observability:write` is a platform-wide write (grant at scope `platform`). A new endpoint must not receive the credential of the old one: while OTLP headers are stored
 Parameters: enabled, endpoint, flushIntervalSeconds, appName, logLevel, clearHeaders
+
+## Set the OTLP headers
+`PUT /system/admin/observability/headers`
+From open-pryv.io 2.0.0-rc.110. Replaces the stored OTLP headers with the given map, sealed under a key derived from `auth.keyRoot` and **bound to the endpoint stored now**: a core whose endpoint in effect is another one sends none of them.
+Parameters: headers
+
+## Remove the OTLP headers
+`DELETE /system/admin/observability/headers`
+From open-pryv.io 2.0.0-rc.110. Removes the stored OTLP headers: each core sends only those of its own files from its next restart. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `o
 
 # DNS records
 From open-pryv.io 2.0.0-rc.93. The runtime DNS records the platform's embedded DNS serves, held in the platform store (see [DNS configuration](/customer-resources/dns-config/)), from an administrator session. Never under `break-glass`. `/re
