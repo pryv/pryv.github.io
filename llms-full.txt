@@ -567,6 +567,19 @@ Parameters: username, keepAccessIds
 Called by a delegate to remove a `stale` controlled-account entry from its own list (local housekeeping after the relationship ended on the controlled account). This removes no authority and never touches the controlled account. Only a `sta
 Parameters: username
 
+## Relationship reach
+From open-pryv.io 2.0.0-rc.111. Methods of the **requesting** account of [cross-account messaging](/guides/cross-account-messaging/) relationships: an application the account authorized lists the relationships it may reach, by ids that carr
+
+### List reachable relationships
+`GET /cmc/reach/roster`
+The relationships of this account the caller anchors, as the requesting side, ordered by `since`, in pages. Each call takes one ask token of the principal (`cmc.reach.askRatePerMinute`, `cmc.reach.askBurst`). The ids are derived under a key
+Parameters: scope, limit, after
+
+### Reach a relationship
+`POST /cmc/reach/access`
+A short-lived read-only access on the accepting account of a relationship, created through its consent grant, within the grant as it stands (read live), `read` only, with `accessCreation`, `webhooks` and `secretSharing` forbidden. The same 
+Parameters: id, scope, permissions, expireAfter
+
 # Data structure
 
 ## Event
@@ -981,7 +994,7 @@ Parameters: key
 ## Set a platform configuration key
 `PUT /system/admin/platform-config/{key}`
 Writes the value for every core. The core that served the call reads it at once, the others within `platform.configPollSeconds` (15); a key with `appliesAt: restart` is read again when each core's workers start ([Restart a core's workers](#
-Parameters: key, value, ifRev, validateOnly, clearSecrets
+Parameters: key, value, ifRev, validateOnly, clearSecrets, force
 
 ## Delete a platform configuration key
 `DELETE /system/admin/platform-config/{key}`
@@ -1105,6 +1118,28 @@ Parameters: status, limit, skip
 Sets a publisher's status: `validated` makes its apps Publisher Validated, on every core, from their next consent offer or refresh. Creating a row (none stored yet) needs a grant at scope `platform`; a reviewer scoped to a region decides on
 Parameters: userId, status, displayName, regions, reason, ifUpdatedAt, replaceUnreadable
 
+# OpenID Connect signing keys
+From open-pryv.io 2.0.0-rc.111. The OpenID Connect signing keys of the platform: one sealed row of the platform store, `oauth.signingKeys`, read at each use by every core that applies it (no restart), so that every core publishes the same J
+
+## Get the signing keys
+`GET /system/admin/oauth/signing-keys`
+From open-pryv.io 2.0.0-rc.111. The stored keys, the keys this core uses, the waits and each core's readiness. Never a private key. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `c
+
+## Generate a signing key
+`POST /system/admin/oauth/signing-keys/generate`
+From open-pryv.io 2.0.0-rc.111. A new RSA-3072 key generated on this core, appended to the row: published, not signing (the only key signs at once). At most 4 keys. **Credential:** the admin key (scope `full` only), or an [administrator ses
+Parameters: force, ifRev
+
+## Promote a signing key
+`POST /system/admin/oauth/signing-keys/promote`
+From open-pryv.io 2.0.0-rc.111. Moves a key first: it signs from then on; the former one stays published. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `config:write`. Also `config
+Parameters: kid, force, ifRev
+
+## Retire a signing key
+`POST /system/admin/oauth/signing-keys/retire`
+From open-pryv.io 2.0.0-rc.111. Removes a key that does not sign; a key that never signed retires at once. The last key only forced: OpenID Connect is then off on the cores that apply the row, the others use their files' keys again. **Crede
+Parameters: kid, force, ifRev
+
 # Portal
 What the [platform portal](/customer-resources/portal/) reads. How a core exposes it: [Serving the portal](/customer-resources/portal-serving/).
 
@@ -1182,7 +1217,7 @@ Parameters: enabled, endpoint, flushIntervalSeconds, appName, logLevel, clearHea
 ## Set the OTLP headers
 `PUT /system/admin/observability/headers`
 From open-pryv.io 2.0.0-rc.110. Replaces the stored OTLP headers with the given map, sealed under a key derived from `auth.keyRoot` and **bound to the endpoint stored now**: a core whose endpoint in effect is another one sends none of them.
-Parameters: headers
+Parameters: headers, force
 
 ## Remove the OTLP headers
 `DELETE /system/admin/observability/headers`
