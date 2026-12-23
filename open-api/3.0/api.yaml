@@ -15,7 +15,7 @@ info:
     url: https://opensource.org/licenses/MIT
 x-generated-from:
   referenceVersion: 2.0.0-pre
-  commit: 32850af
+  commit: cbb329c
 servers:
   - url: https://{username}.{domain}
     description: Account endpoint, DNS form
@@ -8169,7 +8169,7 @@ paths:
           description: |-
             Specific errors:
 
-            - `too-many-requests`: `data.id`: `cmc-reach-rate-limited` (the principal's budget of calls or of new accesses is spent) or `cmc-reach-in-flight` (another call for the same principal and relationship is running). Retry after the `Retry-After` header (also `data.retryAfterSeconds`).
+            - `too-many-requests`: `data.id`: `cmc-reach-rate-limited` (the principal's budget of calls or of new accesses is spent; with `data.reason: 'accepting-core-cap'` and `Retry-After: 60`, from 2.0.0-rc.112, the accepting core already holds as many live reach accesses of this relationship as its `cmc.reach.maxLivePerGrant` allows, 32 by default) or `cmc-reach-in-flight` (another call for the same principal and relationship is running). Retry after the `Retry-After` header (also `data.retryAfterSeconds`).
           x-pryv-error-ids:
             - too-many-requests
           content:
