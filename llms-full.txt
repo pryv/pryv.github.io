@@ -575,6 +575,11 @@ From open-pryv.io 2.0.0-rc.111. Methods of the **requesting** account of [cross-
 The relationships of this account the caller anchors, as the requesting side, ordered by `since`, in pages. Each call takes one ask token of the principal (`cmc.reach.askRatePerMinute`, `cmc.reach.askBurst`). The ids are derived under a key
 Parameters: scope, limit, after
 
+### Get a relationship's reach id
+`GET /cmc/reach/id`
+From open-pryv.io 2.0.0-rc.114. The roster ids of one relationship of this account, named by the id of its record event (`consent/relationship-cmc`, the `relationshipEventId` that `listRelationships` of `@pryv/cmc` returns): the same `id` a
+Parameters: relationshipEventId
+
 ### Reach a relationship
 `POST /cmc/reach/access`
 A short-lived read-only access on the accepting account of a relationship, created through its consent grant, within the grant as it stands (read live), `read` only, with `accessCreation`, `webhooks` and `secretSharing` forbidden. The same 
@@ -1173,6 +1178,16 @@ Parameters: coreId, available
 ## Acknowledge a core (bootstrap)
 `POST /system/admin/cores/ack`
 Called by a freshly bootstrapped core to acknowledge joining the cluster. Flips the core to `available: true` and returns a cluster snapshot. From open-pryv.io 2.0.0-rc.106. The core is opened unless its own files say `core.available: false
+
+## Join a core (certificate request)
+`POST /system/admin/cores/join`
+From open-pryv.io 2.0.0-rc.114. Served by the core that holds the cluster CA (the CA holder). A core joining with a bundle of version 8 (`bin/master.js --bootstrap <bundle>`) sends a certificate request for a node key it generated itself, a
+Parameters: v, tokenId, coreId, csrPem, ephPub, ts, nonce, mac
+
+## Renew a node certificate
+`POST /system/admin/cores/cert`
+From open-pryv.io 2.0.0-rc.114. Served by the CA holder. Each core's master renews its own node certificate with it (at boot and every 12 hours, once a third of the certificate's lifetime has passed), for a new key generated on the core; th
+Parameters: v, coreId, certPem, csrPem, ts, nonce, sig
 
 # TLS certificates
 
