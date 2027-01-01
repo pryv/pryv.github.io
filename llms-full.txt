@@ -889,7 +889,7 @@ Whether the platform waits for its first administrator. No credential. It does n
 
 ## Get the setup checks
 `GET /system/setup/checks`
-The checks the setup page shows: configuration, public address, DNS delegation, certificates and how they are issued, migrations, second factor, registration, portal, admin key scope. Not audited. **Credential:** the admin key (also under `
+The checks the setup page shows: configuration, public address, DNS delegation, certificates and how they are issued, migrations, second factor, registration, portal, sign-in pages, admin key scope, cluster credentials, key root. Not audite
 
 ## Open a setup session
 `POST /system/setup/session`
@@ -1193,11 +1193,11 @@ Parameters: v, coreId, certPem, csrPem, ts, nonce, sig
 
 ## List certificates
 `GET /system/admin/certs`
-Lists TLS certificate metadata. Never returns certificate or key material. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `certs:read`.
+Lists TLS certificate metadata and, from the open-pryv.io release after 2.0.0-rc.115, the state of the last or current [forced renewal](#force-certificate-renewal). Never returns certificate or key material. **Credential:** the admin key (s
 
 ## Force certificate renewal
 `POST /system/admin/certs/force-renew`
-Triggers an operator-initiated ACME certificate rollover on the renewer core. **Credential:** the admin key (scope `full` only), or an [administrator session](#authentication) holding `certs:write`.
+Triggers an operator-initiated ACME certificate rollover on the renewer core. From the open-pryv.io release after 2.0.0-rc.115, the call answers `202` as soon as the renewal is started (at most 3 seconds later), without waiting for its outc
 Parameters: hostname
 
 # Invitation tokens
